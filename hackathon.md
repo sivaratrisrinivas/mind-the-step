@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** none in the app. Comments were sorted once, offline, by AI sub-agents in Claude Code.
 - **Started:** 2026-12-18T15:33:37Z
-- **Last updated:** 2026-12-18T21:56:29Z
+- **Last updated:** 2026-12-18T22:00:43Z
 
 ## Partner evidence
 
@@ -40,5 +40,8 @@ Added the recipe page: public `steps` and `mentions` tables, public query `recip
 ### 2026-12-18 - 020a300
 Added live taps: "Mine failed here" (one report per browser per step, enforced on the server) and "Just trying it" (test taps, never counted), both rate limited with `@convex-dev/rate-limiter`. Counts update live on every open screen. 9 convex-test tests pass.
 
-### 2026-12-18 - working tree
+### 2026-12-18 - 5f9f180
 Wrote the README with two screenshots (`docs/phone.png`, `docs/laptop.png`).
+
+### 2026-12-18 - production deploy
+Deployed 5f9f180 to Convex production and uploaded the site. Production holds only the recipe page data: 1 recipe, 9 step summaries, 18 mention links. No comments, AI labels or reports. Checked the live link at phone and laptop sizes: red step Cookies, step 6, counts match, links open, no console errors. One "Just trying it" test tap was sent; the report count stayed at "No reports yet".
