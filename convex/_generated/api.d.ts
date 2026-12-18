@@ -10,6 +10,7 @@
 
 import type * as commentImport from "../commentImport.js";
 import type * as comments from "../comments.js";
+import type * as labels from "../labels.js";
 
 import type {
   ApiFromModules,
@@ -20,6 +21,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   commentImport: typeof commentImport;
   comments: typeof comments;
+  labels: typeof labels;
 }>;
 
 /**

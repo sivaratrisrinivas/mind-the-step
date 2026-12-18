@@ -22,6 +22,18 @@ export default defineSchema({
     postedOn: v.string(), // ISO date-time from the page
   }).index("by_recipe_and_siteCommentId", ["recipeId", "siteCommentId"]),
 
+  // PRIVATE. AI sorting labels for each comment (step labels such as "C3",
+  // "unclear" or "no problem"). run 1 = first sort, run 2 = the one retest.
+  aiLabels: defineTable({
+    recipeId: v.id("recipes"),
+    commentId: v.id("comments"),
+    run: v.number(),
+    labels: v.array(v.string()),
+    reason: v.optional(v.string()),
+  })
+    .index("by_recipe_and_run", ["recipeId", "run"])
+    .index("by_comment_and_run", ["commentId", "run"]),
+
   // PRIVATE. Which comment pages have been read, so the import skips them.
   commentPages: defineTable({
     recipeId: v.id("recipes"),
