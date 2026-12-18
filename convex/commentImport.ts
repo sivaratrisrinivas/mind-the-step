@@ -7,11 +7,23 @@ import { internalAction, env } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
-const RECIPE = {
-  slug: "tiramisu",
-  title: "Tiramisu",
-  sourceUrl: "https://natashaskitchen.com/tiramisu-recipe/",
-};
+// Only recipes checked against the site's terms and robots.txt.
+const RECIPES = {
+  tiramisu: {
+    slug: "tiramisu",
+    title: "Tiramisu",
+    sourceUrl: "https://natashaskitchen.com/tiramisu-recipe/",
+    lastCommentPage: 26,
+  },
+  "raspberry-macarons": {
+    slug: "raspberry-macarons",
+    title: "Raspberry Macarons",
+    sourceUrl: "https://natashaskitchen.com/raspberry-macarons-recipe-video-tutorial/",
+    lastCommentPage: 14,
+  },
+} as const;
+type RecipeKey = keyof typeof RECIPES;
+
 const FIRECRAWL = "https://api.firecrawl.dev/v2";
 const WAIT_BETWEEN_PAGES_MS = 12_000; // at least 10 seconds, as agreed
 const RETRY_WAIT_MS = 20_000;
@@ -19,8 +31,8 @@ const MAX_RETRIES = 2;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const pageUrl = (page: number) =>
-  `${RECIPE.sourceUrl}comment-page-${page}/`;
+const pageUrl = (recipe: RecipeKey, page: number) =>
+  `${RECIPES[recipe].sourceUrl}comment-page-${page}/`;
 
 type ParsedComment = {
   siteCommentId: number;
@@ -190,8 +202,11 @@ const pageResult = v.object({
   sampleLink: v.optional(v.string()),
 });
 
-export const importTiramisuPages = internalAction({
-  args: { pages: v.array(v.number()) },
+export const importCommentPages = internalAction({
+  args: {
+    recipe: v.union(v.literal("tiramisu"), v.literal("raspberry-macarons")),
+    pages: v.array(v.number()),
+  },
   returns: v.object({
     results: v.array(pageResult),
     creditsBefore: v.union(v.number(), v.null()),
@@ -199,7 +214,7 @@ export const importTiramisuPages = internalAction({
   }),
   handler: async (
     ctx,
-    { pages },
+    { recipe, pages },
   ): Promise<{
     results: (typeof pageResult.type)[];
     creditsBefore: number | null;
@@ -209,14 +224,19 @@ export const importTiramisuPages = internalAction({
       throw new Error("Give between 1 and 5 comment pages.");
     }
     for (const p of pages) {
-      if (!Number.isInteger(p) || p < 1 || p > 26) {
-        throw new Error(`Page ${p} is not a tiramisu comment page (1 to 26).`);
+      const last = RECIPES[recipe].lastCommentPage;
+      if (!Number.isInteger(p) || p < 1 || p > last) {
+        throw new Error(`Page ${p} is not a comment page of ${recipe} (1 to ${last}).`);
       }
     }
     const apiKey = env.FIRECRAWL_API_KEY;
     if (!apiKey) throw new Error("FIRECRAWL_API_KEY is not set in this deployment.");
 
-    const recipeId: Id<"recipes"> = await ctx.runMutation(internal.comments.ensureRecipe, RECIPE);
+    const recipeId: Id<"recipes"> = await ctx.runMutation(internal.comments.ensureRecipe, {
+      slug: RECIPES[recipe].slug,
+      title: RECIPES[recipe].title,
+      sourceUrl: RECIPES[recipe].sourceUrl,
+    });
     const savedList: number[] = await ctx.runQuery(internal.comments.savedPages, {
       recipeId,
     });
@@ -236,7 +256,7 @@ export const importTiramisuPages = internalAction({
       }
       if (fetchedOne) await sleep(WAIT_BETWEEN_PAGES_MS);
       fetchedOne = true;
-      const url = pageUrl(page);
+      const url = pageUrl(recipe, page);
       const got = await fetchPage(apiKey, url);
       if (got.kind !== "ok") {
         results.push({ page, outcome: got.kind, attempts: got.attempts, reason: got.reason });
