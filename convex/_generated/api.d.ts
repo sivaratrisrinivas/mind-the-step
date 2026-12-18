@@ -8,13 +8,19 @@
  * @module
  */
 
+import type * as commentImport from "../commentImport.js";
+import type * as comments from "../comments.js";
+
 import type {
   ApiFromModules,
   FilterApi,
   FunctionReference,
 } from "convex/server";
 
-declare const fullApi: ApiFromModules<{}>;
+declare const fullApi: ApiFromModules<{
+  commentImport: typeof commentImport;
+  comments: typeof comments;
+}>;
 
 /**
  * A utility for referencing Convex functions in your app's public API.
