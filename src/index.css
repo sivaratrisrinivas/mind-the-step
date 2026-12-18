@@ -327,9 +327,107 @@ a {
   border-color: var(--ink);
 }
 
-/* Room kept for the tap area (Step 5). */
-.tap-slot {
-  min-height: 24px;
+/* Tap area: live reports, kept apart from the comment counts. */
+.taps {
+  margin: 18px 20px 20px;
+  padding: 18px 18px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.taps h2 {
+  font: 700 22px/1.25 var(--serif);
+  margin: 0 0 4px;
+}
+
+.taps-intro {
+  margin: 0 0 14px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.taps-label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.taps-select {
+  width: 100%;
+  min-height: 48px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.confirm-q {
+  margin: 14px 0 0;
+  font-weight: 700;
+}
+
+.tap-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.btn {
+  flex: 1 1 140px;
+  min-height: 48px;
+  font: 600 18px var(--sans);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+.btn.primary {
+  background: var(--ink);
+  color: #fff;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.btn:focus-visible,
+.taps-select:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.tap-message {
+  min-height: 1.5em;
+  margin: 10px 0 0;
+  font-size: 16px;
+}
+
+.live {
+  border-top: 1px dashed var(--line);
+  padding-top: 10px;
+  font-size: 16px;
+}
+
+.live p {
+  margin: 4px 0;
+}
+
+.live-steps {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+.test-line {
+  color: var(--muted);
+  font-size: 15px;
 }
 
 .credit {

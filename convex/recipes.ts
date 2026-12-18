@@ -31,6 +31,7 @@ export const page = query({
       mentionsNamingStep: v.number(),
       steps: v.array(
         v.object({
+          id: v.id("steps"), // needed by the tap buttons
           group: v.string(),
           number: v.number(),
           name: v.string(),
@@ -98,6 +99,7 @@ export const page = query({
           const isRed = red.has(s._id);
           const links = linksByStep.get(s._id) ?? [];
           return {
+            id: s._id,
             group: s.group,
             number: s.number,
             name: s.name,

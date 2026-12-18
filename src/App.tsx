@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 
@@ -231,8 +231,7 @@ export default function App() {
         ))}
       </section>
 
-      {/* Tap area ("Mine failed here", "Just trying it") arrives in Step 5. */}
-      <section className="tap-slot" aria-hidden="true" />
+      <TapArea steps={page.steps} />
 
       <footer className="credit">
         <p>
@@ -252,6 +251,156 @@ export default function App() {
         </p>
       </footer>
     </Shell>
+  );
+}
+
+// A random ID kept in this browser, so the server can allow one report per
+// browser per step. It says nothing about the person.
+function browserId() {
+  const KEY = "mind-the-step-browser";
+  let id = localStorage.getItem(KEY);
+  if (!id || !/^[A-Za-z0-9-]{16,64}$/.test(id)) {
+    id = crypto.randomUUID();
+    localStorage.setItem(KEY, id);
+  }
+  return id;
+}
+
+function timeOf(ms: number) {
+  return new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+function TapArea({ steps }: { steps: Step[] }) {
+  const counts = useQuery(api.taps.counts, { slug: SLUG });
+  const report = useMutation(api.taps.report);
+  const testTap = useMutation(api.taps.testTap);
+  const firstRed = steps.find((s) => s.red) ?? steps[0];
+  const [stepId, setStepId] = useState(firstRed?.id);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  if (!stepId) return null;
+  const byId = new Map(steps.map((s) => [s.id as string, s]));
+
+  const run = async (kind: "report" | "test") => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const args = { stepId, browserId: browserId() };
+      const result = kind === "report" ? await report(args) : await testTap(args);
+      if (result === "rateLimited") setMessage("Too many taps from this browser. Please try again later.");
+      else if (result === "alreadyReported") setMessage("You have already reported this step from this browser.");
+      else if (kind === "report") setMessage("Thank you. Your report is in.");
+      else setMessage("Test tap sent. It is not counted.");
+    } catch {
+      setMessage("That did not work. Please try again.");
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
+  };
+
+  return (
+    <section className="taps" aria-labelledby="taps-title">
+      <h2 id="taps-title">Cooked this? Tell us where it failed</h2>
+      <p className="taps-intro">
+        Live reports from cooks are kept apart from the comment counts above. They never change which step is
+        red.
+      </p>
+      <label className="taps-label" htmlFor="tap-step">
+        Which step went wrong?
+      </label>
+      <select
+        id="tap-step"
+        className="taps-select"
+        value={stepId}
+        onChange={(e) => {
+          setStepId(e.target.value as Step["id"]);
+          setConfirming(false);
+          setMessage(null);
+        }}
+      >
+        {steps.map((s) => (
+          <option key={s.id} value={s.id}>
+            {stepName(s)}
+          </option>
+        ))}
+      </select>
+
+      {confirming ? (
+        <div className="confirm" role="group" aria-labelledby="confirm-q">
+          <p id="confirm-q" className="confirm-q">
+            Did you cook this recipe?
+          </p>
+          <div className="tap-buttons">
+            <button type="button" className="btn primary" disabled={busy} onClick={() => void run("report")}>
+              Yes, I cooked it
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={() => setConfirming(false)}>
+              No
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="tap-buttons">
+          <button
+            type="button"
+            className="btn primary"
+            disabled={busy}
+            onClick={() => {
+              setMessage(null);
+              setConfirming(true);
+            }}
+          >
+            Mine failed here
+          </button>
+          <button type="button" className="btn" disabled={busy} onClick={() => void run("test")}>
+            Just trying it
+          </button>
+        </div>
+      )}
+      <p className="tap-message" role="status">
+        {message}
+      </p>
+
+      <div className="live" aria-live="polite">
+        {counts === undefined ? (
+          <p>Loading live reports…</p>
+        ) : counts === null || counts.reports === 0 ? (
+          <p>
+            <strong>No reports yet.</strong> Live reports have just opened. Cooked this? Be the first.
+          </p>
+        ) : (
+          <>
+            <p>
+              <strong>
+                {counts.reports} {counts.reports === 1 ? "report" : "reports"}, not checked.
+              </strong>
+            </p>
+            <ul className="live-steps">
+              {counts.byStep.map((b) => {
+                const s = byId.get(b.stepId);
+                return s ? (
+                  <li key={b.stepId}>
+                    {stepName(s)}: {b.reports}
+                  </li>
+                ) : null;
+              })}
+            </ul>
+          </>
+        )}
+        {counts && counts.lastTestTap && (
+          <p className="test-line">
+            Test tap. Not counted. Latest: {byId.get(counts.lastTestTap.stepId)
+              ? stepName(byId.get(counts.lastTestTap.stepId)!)
+              : "a step"}{" "}
+            at {timeOf(counts.lastTestTap.at)} ({counts.testTaps} test {counts.testTaps === 1 ? "tap" : "taps"} so
+            far).
+          </p>
+        )}
+      </div>
+    </section>
   );
 }
 

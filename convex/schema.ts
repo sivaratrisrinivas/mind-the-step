@@ -39,6 +39,35 @@ export default defineSchema({
     .index("by_recipe", ["recipeId"])
     .index("by_step_and_siteCommentId", ["stepId", "siteCommentId"]),
 
+  // Live taps. "Mine failed here" reports: one per browser per step, enforced
+  // in taps:report. browserId is a random ID made in the browser; no names,
+  // emails or other personal details. Public as counts only.
+  reports: defineTable({
+    recipeId: v.id("recipes"),
+    stepId: v.id("steps"),
+    browserId: v.string(),
+  })
+    .index("by_step_and_browser", ["stepId", "browserId"])
+    .index("by_recipe", ["recipeId"]),
+
+  // "Just trying it" taps. Always shown as tests, never counted as reports.
+  testTaps: defineTable({
+    recipeId: v.id("recipes"),
+    stepId: v.id("steps"),
+  }).index("by_recipe", ["recipeId"]),
+
+  // Running totals per step, updated in the same mutation as each tap, so the
+  // public count query reads one small row per step.
+  tallies: defineTable({
+    recipeId: v.id("recipes"),
+    stepId: v.id("steps"),
+    reports: v.number(),
+    testTaps: v.number(),
+    lastTestTapAt: v.optional(v.number()),
+  })
+    .index("by_recipe", ["recipeId"])
+    .index("by_step", ["stepId"]),
+
   // PRIVATE. Never returned by a public function. No names, emails or pictures.
   comments: defineTable({
     recipeId: v.id("recipes"),

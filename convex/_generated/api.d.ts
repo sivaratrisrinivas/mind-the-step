@@ -12,6 +12,7 @@ import type * as commentImport from "../commentImport.js";
 import type * as comments from "../comments.js";
 import type * as labels from "../labels.js";
 import type * as recipes from "../recipes.js";
+import type * as taps from "../taps.js";
 
 import type {
   ApiFromModules,
@@ -24,6 +25,7 @@ declare const fullApi: ApiFromModules<{
   comments: typeof comments;
   labels: typeof labels;
   recipes: typeof recipes;
+  taps: typeof taps;
 }>;
 
 /**
@@ -54,4 +56,5 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   staticHosting: import("@convex-dev/static-hosting/_generated/component.js").ComponentApi<"staticHosting">;
+  rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
 };
