@@ -11,7 +11,33 @@ export default defineSchema({
     ratingCount: v.optional(v.number()),
     commentsRead: v.optional(v.number()),
     checkedOn: v.optional(v.string()),
+    sourceName: v.optional(v.string()), // credit, e.g. "Natasha's Kitchen"
+    ratingReadOn: v.optional(v.string()), // ISO date we read the rating
   }).index("by_slug", ["slug"]),
+
+  // PUBLIC. Steps as short summaries in our own words, keeping the site's
+  // group and step numbers. Never the site's own instructions.
+  steps: defineTable({
+    recipeId: v.id("recipes"),
+    group: v.string(), // "Cookies" or "Frosting"
+    number: v.number(),
+    name: v.string(),
+    summary: v.string(),
+    commonMistake: v.optional(v.string()),
+    // What cooks reported, summarised in our own words, with how many said it.
+    reported: v.optional(v.array(v.object({ text: v.string(), count: v.number() }))),
+  }).index("by_recipe", ["recipeId"]),
+
+  // PUBLIC as counts and links only. One row per AI-reviewed mention kept.
+  // Holds no comment text.
+  mentions: defineTable({
+    recipeId: v.id("recipes"),
+    stepId: v.id("steps"),
+    siteCommentId: v.number(),
+    sourceUrl: v.string(), // link to the original comment
+  })
+    .index("by_recipe", ["recipeId"])
+    .index("by_step_and_siteCommentId", ["stepId", "siteCommentId"]),
 
   // PRIVATE. Never returned by a public function. No names, emails or pictures.
   comments: defineTable({

@@ -1,0 +1,203 @@
+// The recipe page. The one public query here reads only the recipes, steps
+// and mentions tables: it never reads the private comments table, so no
+// comment text can reach a browser. It returns counts, our own summaries and
+// links to the original comments.
+import { v } from "convex/values";
+import { internalMutation, query } from "./_generated/server";
+
+// Red step rule (BUILD_PLAN.md, Step 3): at least 5 AI-reviewed mentions and
+// at least 25% of the AI-reviewed mentions that name a step. At most two; if
+// more qualify, the two with the most mentions.
+const RED_MIN_MENTIONS = 5;
+const RED_MIN_SHARE = 0.25;
+const RED_MAX_STEPS = 2;
+const MAX_STEPS = 50;
+const MAX_MENTIONS = 1000;
+
+const reportedValidator = v.array(v.object({ text: v.string(), count: v.number() }));
+
+export const page = query({
+  args: { slug: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      title: v.string(),
+      sourceUrl: v.string(),
+      sourceName: v.union(v.string(), v.null()),
+      rating: v.union(v.number(), v.null()),
+      ratingCount: v.union(v.number(), v.null()),
+      ratingReadOn: v.union(v.string(), v.null()),
+      commentsRead: v.union(v.number(), v.null()),
+      mentionsNamingStep: v.number(),
+      steps: v.array(
+        v.object({
+          group: v.string(),
+          number: v.number(),
+          name: v.string(),
+          summary: v.string(),
+          mentions: v.number(),
+          red: v.boolean(),
+          commonMistake: v.union(v.string(), v.null()),
+          reported: reportedValidator,
+          links: v.array(v.string()),
+        }),
+      ),
+    }),
+  ),
+  handler: async (ctx, { slug }) => {
+    const recipe = await ctx.db
+      .query("recipes")
+      .withIndex("by_slug", (q) => q.eq("slug", slug))
+      .unique();
+    if (!recipe) return null;
+
+    const steps = await ctx.db
+      .query("steps")
+      .withIndex("by_recipe", (q) => q.eq("recipeId", recipe._id))
+      .take(MAX_STEPS);
+    const mentions = await ctx.db
+      .query("mentions")
+      .withIndex("by_recipe", (q) => q.eq("recipeId", recipe._id))
+      .take(MAX_MENTIONS);
+
+    const linksByStep = new Map<string, string[]>();
+    for (const m of mentions) {
+      const list = linksByStep.get(m.stepId) ?? [];
+      list.push(m.sourceUrl);
+      linksByStep.set(m.stepId, list);
+    }
+    const total = mentions.length;
+
+    const red = new Set(
+      steps
+        .map((s) => ({ id: s._id, n: linksByStep.get(s._id)?.length ?? 0 }))
+        .filter(({ n }) => n >= RED_MIN_MENTIONS && total > 0 && n / total >= RED_MIN_SHARE)
+        .sort((a, b) => b.n - a.n)
+        .slice(0, RED_MAX_STEPS)
+        .map(({ id }) => id),
+    );
+
+    const groupOrder = new Map<string, number>();
+    for (const s of steps) if (!groupOrder.has(s.group)) groupOrder.set(s.group, s._creationTime);
+
+    return {
+      title: recipe.title,
+      sourceUrl: recipe.sourceUrl,
+      sourceName: recipe.sourceName ?? null,
+      rating: recipe.rating ?? null,
+      ratingCount: recipe.ratingCount ?? null,
+      ratingReadOn: recipe.ratingReadOn ?? null,
+      commentsRead: recipe.commentsRead ?? null,
+      mentionsNamingStep: total,
+      steps: steps
+        .sort(
+          (a, b) =>
+            groupOrder.get(a.group)! - groupOrder.get(b.group)! || a.number - b.number,
+        )
+        .map((s) => {
+          const isRed = red.has(s._id);
+          const links = linksByStep.get(s._id) ?? [];
+          return {
+            group: s.group,
+            number: s.number,
+            name: s.name,
+            summary: s.summary,
+            mentions: links.length,
+            red: isRed,
+            // The detail is shown only for red steps.
+            commonMistake: isRed ? (s.commonMistake ?? null) : null,
+            reported: isRed ? (s.reported ?? []) : [],
+            links: isRed ? [...links].sort() : [],
+          };
+        }),
+    };
+  },
+});
+
+// Replaces a recipe's public page data: facts, steps and the AI-reviewed
+// mentions kept. Internal, run by Srinivas from the command line only.
+export const seedPage = internalMutation({
+  args: {
+    slug: v.string(),
+    sourceName: v.string(),
+    rating: v.number(),
+    ratingCount: v.number(),
+    ratingReadOn: v.string(),
+    commentsRead: v.number(),
+    steps: v.array(
+      v.object({
+        group: v.string(),
+        number: v.number(),
+        name: v.string(),
+        summary: v.string(),
+        commonMistake: v.optional(v.string()),
+        reported: v.optional(reportedValidator),
+      }),
+    ),
+    mentions: v.array(
+      v.object({
+        group: v.string(),
+        number: v.number(),
+        siteCommentId: v.number(),
+        sourceUrl: v.string(),
+      }),
+    ),
+  },
+  returns: v.object({ steps: v.number(), mentions: v.number() }),
+  handler: async (ctx, args) => {
+    const recipe = await ctx.db
+      .query("recipes")
+      .withIndex("by_slug", (q) => q.eq("slug", args.slug))
+      .unique();
+    if (!recipe) throw new Error(`No recipe "${args.slug}".`);
+    if (args.steps.length > MAX_STEPS) throw new Error("Too many steps.");
+    if (args.mentions.length > MAX_MENTIONS) throw new Error("Too many mentions.");
+
+    await ctx.db.patch("recipes", recipe._id, {
+      sourceName: args.sourceName,
+      rating: args.rating,
+      ratingCount: args.ratingCount,
+      ratingReadOn: args.ratingReadOn,
+      commentsRead: args.commentsRead,
+    });
+
+    // Start clean, so running the seed twice gives the same result.
+    const oldMentions = await ctx.db
+      .query("mentions")
+      .withIndex("by_recipe", (q) => q.eq("recipeId", recipe._id))
+      .take(MAX_MENTIONS);
+    for (const m of oldMentions) await ctx.db.delete("mentions", m._id);
+    const oldSteps = await ctx.db
+      .query("steps")
+      .withIndex("by_recipe", (q) => q.eq("recipeId", recipe._id))
+      .take(MAX_STEPS);
+    for (const s of oldSteps) await ctx.db.delete("steps", s._id);
+
+    const stepIds = new Map<string, (typeof oldSteps)[number]["_id"]>();
+    for (const s of args.steps) {
+      const key = `${s.group}#${s.number}`;
+      if (stepIds.has(key)) throw new Error(`Step ${key} appears twice.`);
+      stepIds.set(key, await ctx.db.insert("steps", { recipeId: recipe._id, ...s }));
+    }
+
+    const seen = new Set<string>();
+    for (const m of args.mentions) {
+      const key = `${m.group}#${m.number}`;
+      const stepId = stepIds.get(key);
+      if (!stepId) throw new Error(`Mention for unknown step ${key}.`);
+      if (!m.sourceUrl.startsWith(recipe.sourceUrl)) {
+        throw new Error(`Link ${m.sourceUrl} is not on the recipe page.`);
+      }
+      const dup = `${key}|${m.siteCommentId}`;
+      if (seen.has(dup)) throw new Error(`Mention ${dup} appears twice.`);
+      seen.add(dup);
+      await ctx.db.insert("mentions", {
+        recipeId: recipe._id,
+        stepId,
+        siteCommentId: m.siteCommentId,
+        sourceUrl: m.sourceUrl,
+      });
+    }
+    return { steps: args.steps.length, mentions: args.mentions.length };
+  },
+});

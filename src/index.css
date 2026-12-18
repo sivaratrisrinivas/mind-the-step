@@ -1,22 +1,366 @@
 @import "tailwindcss";
 
-@theme {
-  --color-light: #ffffff;
-  --color-dark: #171717;
+/* Recipe card feel: warm paper, dark ink. Red belongs only to problem steps
+   and the logo's middle step. */
+:root {
+  --paper: #fbf7ef;
+  --ink: #2b2622;
+  --muted: #6b6157;
+  --line: #e4dbcc;
+  --red: #b8291b;
+  --red-bg: #fdeeea;
+  --warn-mark: #ffffff;
+  --serif: Georgia, "Times New Roman", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    color: var(--color-light);
-    background: var(--color-dark);
-    font-family: Arial, Helvetica, sans-serif;
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 18px/1.5 var(--sans);
+}
+
+a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 3px solid #2d4b8a;
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.page {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 0 0 40px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 17px var(--sans);
+  padding: 18px 20px 0;
+}
+
+.status {
+  padding: 24px 20px;
+  color: var(--muted);
+}
+
+.recipe-head {
+  padding: 14px 20px 16px;
+}
+
+.recipe-head h1 {
+  font: 700 30px/1.15 var(--serif);
+  margin: 0 0 6px;
+}
+
+.facts {
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Warning banner: the loudest thing on the page. */
+.banner {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  cursor: pointer;
+  background: var(--red);
+  color: #fff;
+  padding: 18px 20px 20px;
+  font: inherit;
+}
+
+.banner:hover .banner-cta {
+  background: #fff;
+  color: var(--red);
+}
+
+.banner > span {
+  display: block;
+}
+
+.banner-kicker {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  font: 800 15px var(--sans);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  --warn-mark: var(--red);
+}
+
+.banner-step {
+  font: 700 28px/1.2 var(--serif);
+  margin: 8px 0 6px;
+}
+
+.banner-count {
+  font: 600 18px/1.4 var(--sans);
+  margin: 0 0 14px;
+}
+
+.banner-cta {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 2px solid #fff;
+  border-radius: 10px;
+  font: 600 18px var(--sans);
+}
+
+.ai-note {
+  margin: 10px 20px 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.steps {
+  padding: 18px 20px 4px;
+}
+
+.steps h2 {
+  font: 700 22px var(--serif);
+  margin: 0 0 4px;
+}
+
+.steps-intro {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.group h3 {
+  font: 700 15px var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 16px 0 6px;
+}
+
+.group ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.step {
+  border-left: 3px solid var(--line);
+  margin: 0 0 6px;
+  scroll-margin-top: 12px;
+}
+
+.step-row,
+.step-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 12px;
+}
+
+.step-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.step-name {
+  display: block;
+  font-weight: 600;
+}
+
+.step-summary {
+  display: block;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.quiet-count {
+  flex: none;
+  white-space: nowrap;
+  min-width: 28px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 8px;
+  margin-top: 3px;
+}
+
+/* The red step, in its normal place in the list. */
+.step.red {
+  border-left: 6px solid var(--red);
+  background: var(--red-bg);
+}
+
+.step-head {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.step.red .step-name {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.step.red .step-summary {
+  color: var(--ink);
+}
+
+.red-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--red);
+  font: 800 13px var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.red-label svg {
+  width: 18px;
+  height: 18px;
+}
+
+.red-count {
+  flex: none;
+  min-width: 36px;
+  text-align: center;
+  font: 700 16px var(--sans);
+  color: #fff;
+  background: var(--red);
+  border-radius: 999px;
+  padding: 2px 10px;
+  margin-top: 2px;
+}
+
+.red-panel {
+  background: #fff;
+  margin: 0 12px 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+}
+
+.red-panel h4 {
+  font: 700 16px var(--sans);
+  margin: 14px 0 4px;
+}
+
+.red-panel p {
+  margin: 0;
+}
+
+.red-share {
+  font-weight: 600;
+  font-size: 17px;
+}
+
+.reported {
+  margin: 0;
+  padding-left: 22px;
+  list-style: disc;
+}
+
+.reported li {
+  margin: 2px 0;
+}
+
+.times {
+  color: var(--muted);
+}
+
+.links {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.links a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 16px;
+  text-decoration: none;
+}
+
+.links a:hover {
+  border-color: var(--ink);
+}
+
+/* Room kept for the tap area (Step 5). */
+.tap-slot {
+  min-height: 24px;
+}
+
+.credit {
+  padding: 8px 20px 0;
+  font-size: 15px;
+  color: var(--muted);
+  line-height: 1.5;
+  border-top: 1px solid var(--line);
+  margin: 0 20px;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.credit p {
+  margin: 10px 0 0;
+}
+
+@media (min-width: 720px) {
+  .page {
+    padding-top: 16px;
   }
-}
-
-@media (prefers-color-scheme: light) {
-  body {
-    color: var(--color-dark);
-    background: var(--color-light);
-    font-family: Arial, Helvetica, sans-serif;
+  .banner {
+    border-radius: 14px;
+    margin: 0 20px;
+    width: calc(100% - 40px);
+    padding: 22px 26px 24px;
+  }
+  .banner-step {
+    font-size: 32px;
+  }
+  .recipe-head h1 {
+    font-size: 38px;
   }
 }
