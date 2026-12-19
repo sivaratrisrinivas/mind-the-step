@@ -24,6 +24,8 @@ export default defineSchema({
     name: v.string(),
     summary: v.string(),
     commonMistake: v.optional(v.string()),
+    // One short line for the red banner: what goes wrong at this step.
+    warning: v.optional(v.string()),
     // What cooks reported, summarised in our own words, with how many said it.
     reported: v.optional(v.array(v.object({ text: v.string(), count: v.number() }))),
   }).index("by_recipe", ["recipeId"]),

@@ -59,6 +59,13 @@ a {
   padding: 18px 20px 0;
 }
 
+.tagline {
+  margin: 4px 0 0;
+  padding: 0 20px;
+  color: var(--muted);
+  font: 500 16px/1.35 var(--sans);
+}
+
 .status {
   padding: 24px 20px;
   color: var(--muted);
@@ -79,6 +86,10 @@ a {
   font-size: 16px;
   display: flex;
   flex-direction: column;
+}
+
+.facts p {
+  margin: 0;
 }
 
 /* Warning banner: the loudest thing on the page. */
@@ -115,11 +126,16 @@ a {
 
 .banner-step {
   font: 700 28px/1.2 var(--serif);
-  margin: 8px 0 6px;
+  margin: 8px 0 4px;
+}
+
+.banner-warning {
+  font: 600 19px/1.35 var(--sans);
+  margin: 0 0 10px;
 }
 
 .banner-count {
-  font: 600 18px/1.4 var(--sans);
+  font: 500 17px/1.4 var(--sans);
   margin: 0 0 14px;
 }
 

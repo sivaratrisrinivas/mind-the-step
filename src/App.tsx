@@ -86,18 +86,16 @@ export default function App() {
     <Shell>
       <header className="recipe-head">
         <h1>{page.title}</h1>
-        <p className="facts">
+        <div className="facts">
           {page.rating !== null && page.ratingCount !== null && (
-            <>
-              <span>
-                <span aria-hidden="true">★ </span>
-                {page.rating.toFixed(2)} from {page.ratingCount} ratings
-                {page.ratingReadOn && <> (read {formatDate(page.ratingReadOn)})</>}
-              </span>
-            </>
+            <p>
+              <span aria-hidden="true">★ </span>
+              {page.rating.toFixed(2)} from {page.ratingCount} ratings on {source}
+              {page.ratingReadOn && <> (read {formatDate(page.ratingReadOn)})</>}
+            </p>
           )}
-          {page.commentsRead !== null && <span>from the {page.commentsRead} comments we read</span>}
-        </p>
+          {page.commentsRead !== null && <p>We read {page.commentsRead} of the reader comments</p>}
+        </div>
       </header>
 
       {redSteps.map((s) => (
@@ -106,11 +104,10 @@ export default function App() {
             <WarnIcon /> Mind this step
           </span>
           <span className="banner-step">{stepName(s)}</span>
-          {page.commentsRead !== null && (
-            <span className="banner-count">
-              {s.mentions} of the {page.commentsRead} comments we read mention trouble here.
-            </span>
-          )}
+          {s.warning && <span className="banner-warning">{s.warning}</span>}
+          <span className="banner-count">
+            {s.mentions} of the {page.mentionsNamingStep} problems readers linked to a step happened here.
+          </span>
           <span className="banner-cta">
             See what went wrong <span aria-hidden="true">↓</span>
           </span>
@@ -195,7 +192,7 @@ export default function App() {
                           )}
                           {s.commonMistake && (
                             <>
-                              <h4>The common mistake</h4>
+                              <h4>What goes wrong</h4>
                               <p>{s.commonMistake}</p>
                             </>
                           )}
@@ -246,8 +243,9 @@ export default function App() {
           when you cook.
         </p>
         <p>
-          The counts come from public reader comments, sorted by AI and reviewed by a second AI. They show
-          where people report trouble, not how often the recipe fails.
+          The counts come from public reader comments. Comments were sorted by AI, compared with a second AI
+          sort, then reviewed by a third. No person checked them. They show where people report trouble, not
+          how often the recipe fails.
         </p>
       </footer>
     </Shell>
@@ -266,8 +264,14 @@ function browserId() {
   return id;
 }
 
-function timeOf(ms: number) {
-  return new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+function dateTimeOf(ms: number) {
+  return new Date(ms).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function TapArea({ steps }: { steps: Step[] }) {
@@ -279,8 +283,19 @@ function TapArea({ steps }: { steps: Step[] }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // The test tap line stays hidden until this visitor taps "Just trying it",
+  // or a test tap newer than the one seen on arrival comes in.
+  const [seenOnArrival, setSeenOnArrival] = useState<number | null | undefined>(undefined);
+  const [triedIt, setTriedIt] = useState(false);
+  if (counts !== undefined && seenOnArrival === undefined) {
+    setSeenOnArrival(counts?.lastTestTap?.at ?? null);
+  }
 
   if (!stepId) return null;
+  const lastTest = counts?.lastTestTap ?? null;
+  const showTestLine =
+    lastTest !== null &&
+    (triedIt || (seenOnArrival !== undefined && (seenOnArrival === null || lastTest.at > seenOnArrival)));
   const byId = new Map(steps.map((s) => [s.id as string, s]));
 
   const run = async (kind: "report" | "test") => {
@@ -292,7 +307,10 @@ function TapArea({ steps }: { steps: Step[] }) {
       if (result === "rateLimited") setMessage("Too many taps from this browser. Please try again later.");
       else if (result === "alreadyReported") setMessage("You have already reported this step from this browser.");
       else if (kind === "report") setMessage("Thank you. Your report is in.");
-      else setMessage("Test tap sent. It is not counted.");
+      else {
+        setTriedIt(true);
+        setMessage("Test tap sent. It is not counted.");
+      }
     } catch {
       setMessage("That did not work. Please try again.");
     } finally {
@@ -390,13 +408,10 @@ function TapArea({ steps }: { steps: Step[] }) {
             </ul>
           </>
         )}
-        {counts && counts.lastTestTap && (
+        {counts && lastTest && showTestLine && (
           <p className="test-line">
-            Test tap. Not counted. Latest: {byId.get(counts.lastTestTap.stepId)
-              ? stepName(byId.get(counts.lastTestTap.stepId)!)
-              : "a step"}{" "}
-            at {timeOf(counts.lastTestTap.at)} ({counts.testTaps} test {counts.testTaps === 1 ? "tap" : "taps"} so
-            far).
+            Test tap. Not counted. Latest: {byId.get(lastTest.stepId) ? stepName(byId.get(lastTest.stepId)!) : "a step"}
+            , {dateTimeOf(lastTest.at)} ({counts.testTaps} test {counts.testTaps === 1 ? "tap" : "taps"} so far).
           </p>
         )}
       </div>
@@ -410,6 +425,7 @@ function Shell({ children }: { children: ReactNode }) {
       <div className="brand">
         <Logo /> Mind the Step
       </div>
+      <p className="tagline">See where recipes go wrong, before you start.</p>
       <main>{children}</main>
     </div>
   );

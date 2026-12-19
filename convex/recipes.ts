@@ -39,6 +39,7 @@ export const page = query({
           mentions: v.number(),
           red: v.boolean(),
           commonMistake: v.union(v.string(), v.null()),
+          warning: v.union(v.string(), v.null()),
           reported: reportedValidator,
           links: v.array(v.string()),
         }),
@@ -108,6 +109,7 @@ export const page = query({
             red: isRed,
             // The detail is shown only for red steps.
             commonMistake: isRed ? (s.commonMistake ?? null) : null,
+            warning: isRed ? (s.warning ?? null) : null,
             reported: isRed ? (s.reported ?? []) : [],
             links: isRed ? [...links].sort() : [],
           };
@@ -133,6 +135,7 @@ export const seedPage = internalMutation({
         name: v.string(),
         summary: v.string(),
         commonMistake: v.optional(v.string()),
+        warning: v.optional(v.string()),
         reported: v.optional(reportedValidator),
       }),
     ),
