@@ -19,7 +19,7 @@
      License). The fallback shows at once (font-display: swap). */
   --font-sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", Roboto,
     Arial, sans-serif;
-  --text-display: 700 44px/1.02 var(--font-sans); /* page headline, phone */
+  --text-display: 700 40px/1.02 var(--font-sans); /* page headline, phone */
   --text-display-lg: 700 72px/0.98 var(--font-sans); /* page headline, laptop */
   --text-title: 700 28px/1.05 var(--font-sans); /* warning step, card titles */
   --text-card: 700 24px/1.05 var(--font-sans);
@@ -321,10 +321,13 @@ a {
 .card {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 112px;
+  grid-template-columns: 1fr 84px;
+  grid-template-areas:
+    "title art"
+    "text text"
+    "go go";
   gap: var(--space-2) var(--space-3);
-  padding: var(--space-5);
-  min-height: 176px;
+  padding: var(--space-4) var(--space-5);
   background: var(--color-paper);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
@@ -337,7 +340,13 @@ a {
   transform: scale(0.98);
 }
 
+.card-title {
+  grid-area: title;
+  align-self: center;
+}
+
 .card-text {
+  grid-area: text;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -356,12 +365,13 @@ a {
 }
 
 .card-art {
+  grid-area: art;
   align-self: center;
-  width: 112px;
+  width: 84px;
 }
 
 .card-go {
-  grid-column: 1 / -1;
+  grid-area: go;
   justify-self: start;
   display: inline-flex;
   align-items: center;
@@ -758,12 +768,11 @@ a {
   }
 
   .card {
-    grid-template-columns: 1fr 140px;
-    min-height: 0;
+    grid-template-columns: 1fr 120px;
   }
 
   .card-art {
-    width: 140px;
+    width: 120px;
   }
 
   .footer-note {

@@ -1,3 +1,5 @@
+import type { FunctionReturnType } from "convex/server";
+import type { api } from "../convex/_generated/api";
 import { useEffect, useState } from "react";
 
 // Every screen has its own link, so it works after a refresh: static hosting
@@ -92,3 +94,20 @@ export function lessSureLine(mentionsNamingStep: number, smallSample: boolean) {
   return smallSample ? `Only ${mentionsNamingStep} comments named a step, so we are less sure.` : null;
 }
 
+
+export type Page = NonNullable<FunctionReturnType<typeof api.recipes.page>>;
+export type Step = Page["steps"][number];
+
+export const sourceNameOf = (page: Page) => page.sourceName ?? "the original site";
+
+// A random ID kept in this browser, so the server can allow one report per
+// browser per step. It says nothing about the person and is never shown.
+export function browserId() {
+  const KEY = "mind-the-step-browser";
+  let id = localStorage.getItem(KEY);
+  if (!id || !/^[A-Za-z0-9-]{16,64}$/.test(id)) {
+    id = crypto.randomUUID();
+    localStorage.setItem(KEY, id);
+  }
+  return id;
+}

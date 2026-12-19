@@ -60,7 +60,7 @@ export function Screen({
   meta,
   after,
 }: {
-  back?: { to: string; label: string };
+  back?: { to: string; label: string } | { onClick: () => void; label: string };
   kicker?: string;
   title: string;
   lead?: ReactNode;
@@ -74,11 +74,16 @@ export function Screen({
     <div className="screen">
       <header className="top">
         <div className="top-row">
-          {back ? (
+          {back && "to" in back ? (
             <Link to={back.to} className="quiet">
               <span aria-hidden="true">←&nbsp;</span>
               {back.label}
             </Link>
+          ) : back ? (
+            <button type="button" className="quiet" onClick={back.onClick}>
+              <span aria-hidden="true">←&nbsp;</span>
+              {back.label}
+            </button>
           ) : (
             <Link to={paths.home} className="brand">
               <StairIcon /> Mind the Step
@@ -161,8 +166,8 @@ export function RecipeCard({
 }) {
   return (
     <Link to={paths.recipe(slug)} className="card">
+      <h2 className="card-title">{title}</h2>
       <div className="card-text">
-        <h2>{title}</h2>
         <WatchLine number={stepNumber} name={stepName} />
         {warning && <p className="card-warning">{warning}</p>}
         {lessSure && <p className="choice-note">{lessSure}</p>}
