@@ -205,7 +205,7 @@ function Done({ slug, page, mode, step, outcome }: { slug: string; page: Page; m
           </Message>
         ) : mode === "test" ? (
           <Message kind="test" title="This is not counted.">
-            <p>You tapped {stepLabel}. Test taps never change any count.</p>
+            <p>You tapped {stepLabel}.</p>
           </Message>
         ) : (
           <Message kind="success" title="Your report is in.">
@@ -218,11 +218,11 @@ function Done({ slug, page, mode, step, outcome }: { slug: string; page: Page; m
           <span>
             {total === null
               ? "Loading live reports…"
-              : `${total === 1 ? "report" : "reports"} from cooks on this recipe so far. ${atStep} of them at step ${step.number}.`}
+              : `${total === 1 ? "report" : "reports"} from cooks so far. ${atStep} at step ${step.number}.`}
           </span>
         </div>
         <p className="ai-note">
-          Live reports are kept apart from the comment counts. They never change the step to watch.
+          Reports never change the step to watch.
         </p>
       </div>
     </Screen>

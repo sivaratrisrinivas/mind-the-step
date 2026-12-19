@@ -1,7 +1,7 @@
 // Shared parts: main button, quiet link, recipe card, warning block, dot
 // count, step choice, messages, the screen frame, and our own drawings.
-import type { ReactNode } from "react";
-import { paths } from "./lib";
+import { useEffect, useRef, type ReactNode } from "react";
+import { paths, takeFocus } from "./lib";
 import { Link } from "./router";
 
 // ---------- Icons ----------
@@ -59,6 +59,7 @@ export function Screen({
   bar,
   meta,
   after,
+  loading = false,
 }: {
   back?: { to: string; label: string } | { onClick: () => void; label: string };
   kicker?: string;
@@ -69,7 +70,12 @@ export function Screen({
   bar?: ReactNode;
   meta?: ReactNode;
   after?: ReactNode;
+  loading?: boolean;
 }) {
+  const h1 = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!loading) takeFocus(h1.current);
+  }, [loading]);
   return (
     <div className="screen">
       <header className="top">
@@ -91,7 +97,9 @@ export function Screen({
           )}
         </div>
         {kicker && <p className="kicker">{kicker}</p>}
-        <h1 tabIndex={-1}>{title}</h1>
+        <h1 ref={h1} tabIndex={-1}>
+          {title}
+        </h1>
         {lead && <p className="lead">{lead}</p>}
         {art && <div className="top-art">{art}</div>}
       </header>

@@ -8,7 +8,7 @@ import { MainLink, Message, QuietLink, Screen } from "../ui";
 export function Loading({ what }: { what: string }) {
   const slow = useTakingLong(true);
   return (
-    <Screen title={slow ? "No connection" : "Loading…"}>
+    <Screen title={slow ? "No connection" : "Loading…"} loading>
       <div className="content state" aria-busy={!slow}>
         {slow ? (
           <Message kind="problem" title="We can't reach the server.">

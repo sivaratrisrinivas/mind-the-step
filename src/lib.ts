@@ -43,6 +43,16 @@ let navigate: (to: string) => void = (to) => {
   window.location.assign(to);
 };
 
+let focusPending = false;
+
+// Called by each finished screen (not Loading) when it appears: after a
+// screen change, focus goes to its heading.
+export function takeFocus(h1: HTMLElement | null) {
+  if (!focusPending || !h1) return;
+  focusPending = false;
+  h1.focus({ preventScroll: true });
+}
+
 export function useRoute() {
   const [path, setPath] = useState(() => window.location.pathname);
   useEffect(() => {
@@ -52,8 +62,9 @@ export function useRoute() {
       if (to !== window.location.pathname) window.history.pushState(null, "", to);
       setPath(to);
       window.scrollTo(0, 0);
-      // Move focus to the new screen's heading, for keyboard and screen reader users.
-      requestAnimationFrame(() => document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true }));
+      // The next finished screen moves focus to its heading, for keyboard and
+      // screen reader users (see takeFocus).
+      focusPending = true;
     };
     return () => window.removeEventListener("popstate", onPop);
   }, []);
