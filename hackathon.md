@@ -2,7 +2,7 @@
 
 - **Project:** Mind the Step
 - **Event:** Build Break
-- **What it does:** Shows home cooks which step of a recipe goes wrong most, before they start cooking.
+- **What it does:** Shows home cooks which step of a recipe goes wrong most, before they start cooking. Two recipes: Raspberry Macarons (home page) and Pavlova (https://quick-wildebeest-272.convex.site/pavlova).
 - **Live app:** https://quick-wildebeest-272.convex.site
 - **Repo:** https://github.com/sivaratrisrinivas/mind-the-step
 - **Frontend:** Convex static hosting
@@ -13,11 +13,11 @@
 - **Auth:** none
 - **AI models:** none in the app. Comments were sorted once, offline, by AI sub-agents in Claude Code.
 - **Started:** 2026-12-18T15:33:37Z
-- **Last updated:** 2026-12-18T22:00:43Z
+- **Last updated:** 2026-12-19T07:47:00Z
 
 ## Partner evidence
 
-- **Convex:** schema with public, private and live-tap tables (`convex/schema.ts`); public query `recipes:page` (`convex/recipes.ts`); public mutations `taps:report`, `taps:testTap` and query `taps:counts` (`convex/taps.ts`); rate limiter and static hosting components (`convex/convex.config.ts`); tests (`convex/taps.test.ts`).
+- **Convex:** schema with public, private and live-tap tables (`convex/schema.ts`); public queries `recipes:page` and `recipes:list` (`convex/recipes.ts`); public mutations `taps:report`, `taps:testTap` and query `taps:counts` (`convex/taps.ts`); rate limiter and static hosting components (`convex/convex.config.ts`); tests (`convex/taps.test.ts`, `convex/recipes.test.ts`).
 - **Firecrawl:** internal action `commentImport:importCommentPages` calls the Firecrawl scrape API to read recipe comment pages (`convex/commentImport.ts`). The key is a Convex environment variable.
 
 ## Log
@@ -45,3 +45,15 @@ Wrote the README with two screenshots (`docs/phone.png`, `docs/laptop.png`).
 
 ### 2026-12-18 - production deploy
 Deployed 5f9f180 to Convex production and uploaded the site. Production holds only the recipe page data: 1 recipe, 9 step summaries, 18 mention links. No comments, AI labels or reports. Checked the live link at phone and laptop sizes: red step Cookies, step 6, counts match, links open, no console errors. One "Just trying it" test tap was sent; the report count stayed at "No reports yet".
+
+### 2026-12-19 - 051c7d5
+Made the page clear at a glance: tagline under the name, a one-line warning in the red banner, the banner count worked out from live numbers, the stair logo as the page icon, and share tags. Deployed to production. The one old test tap on production was removed; production had 0 real reports.
+
+### 2026-12-19 - debbf99
+The comment import and the sorting labels now cover cream puffs and pavlova. Cream puffs: 5 comment pages, 113 reader comments read. Two AI sorts agreed on 112 of 113 (99%). No step could reach 5 mentions (the most was 3), so cream puffs was dropped. Pavlova: 5 comment pages, 130 reader comments read. Two AI sorts agreed on 129 of 130 (99%), and on 18 of 19 (95%) that either sort called a problem. A third AI settled the 1 disagreement. An AI reviewer left out 5 of the 13 comments that name a step, leaving 8 mentions. 10 Firecrawl credits used for the two imports.
+
+### 2026-12-19 - f1e7d45
+Added pavlova to the app: each recipe opens at its own link (`/pavlova`), `/` still opens macarons, "Other recipes we read" near the bottom of each page (public query `recipes:list`), a friendly message with the recipe list and a home link for an unknown recipe, and a "Small sample" label when fewer than 10 mentions name a step. Pavlova's red step: Mini pavlovas, step 1: Whip the meringue, 6 of 8 mentions. 7 new tests (16 in all) cover the small sample rule and taps kept apart for each recipe.
+
+### 2026-12-19 - polish
+Fixed a CSS mistake from f1e7d45 that made the banner button always white and hid the "Small sample" outline. Added a white focus ring on the red banner, and messages for a slow or lost connection. Retook the phone and laptop screenshots and added one of pavlova (`docs/pavlova.png`). Updated the README for two recipes, with the numbers for both and the two recipes read but not published (tiramisu, cream puffs).

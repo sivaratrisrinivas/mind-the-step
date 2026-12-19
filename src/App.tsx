@@ -80,6 +80,21 @@ function WarnIcon() {
   );
 }
 
+// True once `waiting` has stayed true for `ms`, to explain a slow or lost
+// connection. Convex keeps retrying on its own.
+function useTakingLong(waiting: boolean, ms = 8000) {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const id = setTimeout(() => setLong(true), ms);
+    return () => {
+      clearTimeout(id);
+      setLong(false);
+    };
+  }, [waiting, ms]);
+  return waiting && long;
+}
+
 export default function App() {
   const [slug, go] = useSlug();
   // A new key for each recipe, so its step menu, open steps and messages
@@ -92,6 +107,7 @@ function RecipePage({ slug, go }: { slug: string; go: (to: string) => void }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const stepRefs = useRef(new Map<string, HTMLLIElement>());
   const title = page ? page.title : null;
+  const slow = useTakingLong(page === undefined);
   useEffect(() => {
     document.title = title === null || slug === HOME_SLUG ? SITE_TITLE : `${title} | ${SITE_TITLE}`;
   }, [title, slug]);
@@ -99,7 +115,10 @@ function RecipePage({ slug, go }: { slug: string; go: (to: string) => void }) {
   if (page === undefined) {
     return (
       <Shell go={go}>
-        <p className="status">Loading the recipe…</p>
+        <p className="status" role="status">
+          Loading the recipe…
+          {slow && <> This is taking longer than usual. Check your connection: the page will load by itself when it can.</>}
+        </p>
       </Shell>
     );
   }
@@ -346,6 +365,7 @@ function TapArea({ slug, steps }: { slug: string; steps: Step[] }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const tapSlow = useTakingLong(busy);
   // The test tap line stays hidden until this visitor taps "Just trying it",
   // or a test tap newer than the one seen on arrival comes in.
   const [seenOnArrival, setSeenOnArrival] = useState<number | null | undefined>(undefined);
@@ -442,7 +462,7 @@ function TapArea({ slug, steps }: { slug: string; steps: Step[] }) {
         </div>
       )}
       <p className="tap-message" role="status">
-        {message}
+        {tapSlow ? "Waiting for a connection. Your tap will be sent when it comes back." : message}
       </p>
 
       <div className="live" aria-live="polite">
