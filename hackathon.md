@@ -2,7 +2,7 @@
 
 - **Project:** Mind the Step
 - **Event:** Build Break
-- **What it does:** Shows home cooks which step of a recipe goes wrong most, before they start cooking. Two recipes: Raspberry Macarons (home page) and Pavlova (https://quick-wildebeest-272.convex.site/pavlova).
+- **What it does:** Shows home cooks which step of a recipe goes wrong most, before they start cooking.
 - **Live app:** https://quick-wildebeest-272.convex.site
 - **Repo:** https://github.com/sivaratrisrinivas/mind-the-step
 - **Frontend:** Convex static hosting
@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** none in the app. Comments were sorted once, offline, by AI sub-agents in Claude Code.
 - **Started:** 2026-12-18T15:33:37Z
-- **Last updated:** 2026-12-19T07:47:00Z
+- **Last updated:** 2026-12-19T07:55:00Z
 
 ## Partner evidence
 
@@ -55,5 +55,8 @@ The comment import and the sorting labels now cover cream puffs and pavlova. Cre
 ### 2026-12-19 - f1e7d45
 Added pavlova to the app: each recipe opens at its own link (`/pavlova`), `/` still opens macarons, "Other recipes we read" near the bottom of each page (public query `recipes:list`), a friendly message with the recipe list and a home link for an unknown recipe, and a "Small sample" label when fewer than 10 mentions name a step. Pavlova's red step: Mini pavlovas, step 1: Whip the meringue, 6 of 8 mentions. 7 new tests (16 in all) cover the small sample rule and taps kept apart for each recipe.
 
-### 2026-12-19 - polish
+### 2026-12-19 - 0d69630
 Fixed a CSS mistake from f1e7d45 that made the banner button always white and hid the "Small sample" outline. Added a white focus ring on the red banner, and messages for a slow or lost connection. Retook the phone and laptop screenshots and added one of pavlova (`docs/pavlova.png`). Updated the README for two recipes, with the numbers for both and the two recipes read but not published (tiramisu, cream puffs).
+
+### 2026-12-19 - production deploy
+Deployed 0d69630 to Convex production, added pavlova's public page data and uploaded the site. Production holds 2 recipes, 15 step summaries and 26 mention links; no comments or AI labels. Checked both recipes at 360, 390 and 1366 wide: counts, banner, all 14 red-step comment links, switching recipes, refresh, back and an unknown link, with no console errors. One "Just trying it" tap on pavlova showed live on a second screen and left macarons unchanged; it was then removed, since pavlova had 0 real reports.
