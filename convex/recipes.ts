@@ -15,8 +15,8 @@ const RED_MAX_STEPS = 2;
 const MAX_STEPS = 50;
 const MAX_MENTIONS = 1000;
 const MAX_RECIPES = 20;
-// Fewer AI-reviewed mentions that name a step than this: the page says
-// "Small sample" beside the banner count.
+// Fewer AI-reviewed mentions that name a step than this: the page shows the
+// plain "so we are less sure" warning.
 const SMALL_SAMPLE_BELOW = 10;
 
 // Steps, mention links and red steps for one recipe, worked out from the
@@ -131,29 +131,55 @@ export const page = query({
   },
 });
 
-// Every published recipe (one with steps) with its red steps, for the
-// "Other recipes we read" list. Names and step names only.
+// Every published recipe (one with steps) with its red steps, for the home
+// page cards: names, our own warning line and counts only. The fields beyond
+// slug, title and the step names were added for the redesign; older pages
+// ignore them.
 export const list = query({
   args: {},
   returns: v.array(
     v.object({
       slug: v.string(),
       title: v.string(),
-      redSteps: v.array(v.object({ group: v.string(), number: v.number(), name: v.string() })),
+      mentionsNamingStep: v.number(),
+      smallSample: v.boolean(),
+      // How many step groups the recipe has (e.g. Cookies and Frosting = 2),
+      // so the page can say "Cookies, step 6" or "Step 1 of 6".
+      groupCount: v.number(),
+      redSteps: v.array(
+        v.object({
+          group: v.string(),
+          number: v.number(),
+          stepsInGroup: v.number(),
+          name: v.string(),
+          warning: v.union(v.string(), v.null()),
+          mentions: v.number(),
+        }),
+      ),
     }),
   ),
   handler: async (ctx) => {
     const recipes = await ctx.db.query("recipes").take(MAX_RECIPES);
     const out = [];
     for (const recipe of recipes) {
-      const { steps, red } = await loadSteps(ctx, recipe);
+      const { steps, red, linksByStep, total } = await loadSteps(ctx, recipe);
       if (steps.length === 0) continue;
       out.push({
         slug: recipe.slug,
         title: recipe.title,
+        mentionsNamingStep: total,
+        smallSample: total < SMALL_SAMPLE_BELOW,
+        groupCount: new Set(steps.map((s) => s.group)).size,
         redSteps: steps
           .filter((s) => red.has(s._id))
-          .map((s) => ({ group: s.group, number: s.number, name: s.name })),
+          .map((s) => ({
+            group: s.group,
+            number: s.number,
+            stepsInGroup: steps.filter((o) => o.group === s.group).length,
+            name: s.name,
+            warning: s.warning ?? null,
+            mentions: linksByStep.get(s._id)?.length ?? 0,
+          })),
       });
     }
     return out;
@@ -246,5 +272,52 @@ export const seedPage = internalMutation({
       });
     }
     return { steps: args.steps.length, mentions: args.mentions.length };
+  },
+});
+
+// Changes only the wording saved on one step (warning, common mistake, what
+// cooks reported). It patches that step in place, so step IDs, mention links
+// and saved reports stay exactly as they are. Never use seedPage for a wording
+// change: it deletes and recreates the steps, which gives them new IDs.
+// Internal, run by Srinivas from the command line only.
+export const editStepText = internalMutation({
+  args: {
+    slug: v.string(),
+    group: v.string(),
+    number: v.number(),
+    warning: v.optional(v.string()),
+    commonMistake: v.optional(v.string()),
+    reported: v.optional(reportedValidator),
+  },
+  returns: v.id("steps"),
+  handler: async (ctx, { slug, group, number, ...text }) => {
+    const recipe = await ctx.db
+      .query("recipes")
+      .withIndex("by_slug", (q) => q.eq("slug", slug))
+      .unique();
+    if (!recipe) throw new Error(`No recipe "${slug}".`);
+    const steps = await ctx.db
+      .query("steps")
+      .withIndex("by_recipe", (q) => q.eq("recipeId", recipe._id))
+      .take(MAX_STEPS);
+    const step = steps.find((s) => s.group === group && s.number === number);
+    if (!step) throw new Error(`No step ${group} ${number} in "${slug}".`);
+    const patch: Partial<Pick<Doc<"steps">, "warning" | "commonMistake" | "reported">> = {};
+    if (text.warning !== undefined) patch.warning = text.warning;
+    if (text.commonMistake !== undefined) patch.commonMistake = text.commonMistake;
+    if (text.reported !== undefined) {
+      // Wording only: the counts must stay the same.
+      const old = step.reported ?? [];
+      if (
+        old.length !== text.reported.length ||
+        old.some((r, i) => r.count !== text.reported![i].count)
+      ) {
+        throw new Error("The reported counts must not change.");
+      }
+      patch.reported = text.reported;
+    }
+    if (Object.keys(patch).length === 0) throw new Error("Nothing to change.");
+    await ctx.db.patch("steps", step._id, patch);
+    return step._id;
   },
 });

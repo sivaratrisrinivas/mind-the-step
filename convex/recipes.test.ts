@@ -33,7 +33,13 @@ async function addRecipe(
     ratingCount: 1,
     ratingReadOn: "2026-12-19",
     commentsRead: 100,
-    steps: [1, 2].map((n) => ({ group: "Main", number: n, name: `Step ${n}`, summary: "Test." })),
+    steps: [1, 2].map((n) => ({
+      group: "Main",
+      number: n,
+      name: `Step ${n}`,
+      summary: "Test.",
+      warning: `Warning ${n}.`,
+    })),
     mentions: [
       ...Array.from({ length: red }, (_, i) => mention(1, i + 1)),
       ...Array.from({ length: other }, (_, i) => mention(2, 1000 + i)),
@@ -74,10 +80,36 @@ describe("recipe list", () => {
     });
     const list = await t.query(api.recipes.list, {});
     expect(list).toEqual([
-      { slug: "one", title: "Recipe one", redSteps: [{ group: "Main", number: 1, name: "Step 1" }] },
+      {
+        slug: "one",
+        title: "Recipe one",
+        mentionsNamingStep: 8,
+        smallSample: true,
+        groupCount: 1,
+        // Only the red step, with its warning and count. Step 2's warning stays hidden.
+        redSteps: [
+          { group: "Main", number: 1, stepsInGroup: 2, name: "Step 1", warning: "Warning 1.", mentions: 6 },
+        ],
+      },
     ]);
     expect(await t.query(api.recipes.page, { slug: "unpublished" })).toBeNull();
     expect(await t.query(api.recipes.page, { slug: "never-read" })).toBeNull();
+  });
+});
+
+describe("recipe list and live taps", () => {
+  it("reports and test taps never change the list's counts or red step", async () => {
+    const t = setup();
+    const page = await addRecipe(t, "one", 6, 4);
+    const before = await t.query(api.recipes.list, {});
+    for (let i = 0; i < 3; i++) {
+      const browserId = `browser-${String(i).repeat(16)}`;
+      await t.mutation(api.taps.report, { stepId: page.steps[1].id, browserId });
+      await t.mutation(api.taps.testTap, { stepId: page.steps[1].id, browserId });
+    }
+    expect(await t.query(api.recipes.list, {})).toEqual(before);
+    expect(before[0].redSteps.map((s) => s.number)).toEqual([1]);
+    expect(before[0].smallSample).toBe(false);
   });
 });
 
@@ -128,5 +160,74 @@ describe("taps are kept apart for each recipe", () => {
     await t.mutation(internal.taps.clearTaps, { slug: "a" });
     expect((await t.query(api.taps.counts, { slug: "a" }))?.testTaps).toBe(0);
     expect((await t.query(api.taps.counts, { slug: "b" }))?.reports).toBe(1);
+  });
+});
+
+describe("editing step text", () => {
+  it("changes only the wording: step IDs, mentions and reports stay the same", async () => {
+    const t = setup();
+    const before = await addRecipe(t, "one", 6, 4);
+    await t.run(async (ctx) => {
+      const step = await ctx.db.get("steps", before.steps[0].id);
+      await ctx.db.patch("steps", before.steps[0].id, {
+        commonMistake: `Old mistake.`,
+        reported: [{ text: "Old line", count: 4 }],
+      });
+      expect(step).not.toBeNull();
+    });
+    const withText = (await t.query(api.recipes.page, { slug: "one" }))!;
+    await t.mutation(api.taps.report, { stepId: before.steps[0].id, browserId: BROWSER });
+    await t.mutation(api.taps.testTap, { stepId: before.steps[1].id, browserId: BROWSER });
+    const countsBefore = await t.query(api.taps.counts, { slug: "one" });
+    const rowsBefore = await t.run(async (ctx) => ({
+      steps: await ctx.db.query("steps").take(100),
+      mentions: await ctx.db.query("mentions").take(100),
+      reports: await ctx.db.query("reports").take(100),
+    }));
+
+    await t.mutation(internal.recipes.editStepText, {
+      slug: "one",
+      group: "Main",
+      number: 1,
+      warning: "New warning.",
+      commonMistake: "New mistake.",
+      reported: [{ text: "New line", count: 4 }],
+    });
+
+    const after = (await t.query(api.recipes.page, { slug: "one" }))!;
+    expect(after.steps.map((s) => s.id)).toEqual(withText.steps.map((s) => s.id));
+    expect(after.steps[0]).toEqual({
+      ...withText.steps[0],
+      warning: "New warning.",
+      commonMistake: "New mistake.",
+      reported: [{ text: "New line", count: 4 }],
+    });
+    expect(after.steps[1]).toEqual(withText.steps[1]);
+    expect(await t.query(api.taps.counts, { slug: "one" })).toEqual(countsBefore);
+    const rowsAfter = await t.run(async (ctx) => ({
+      steps: await ctx.db.query("steps").take(100),
+      mentions: await ctx.db.query("mentions").take(100),
+      reports: await ctx.db.query("reports").take(100),
+    }));
+    expect(rowsAfter.mentions).toEqual(rowsBefore.mentions);
+    expect(rowsAfter.reports).toEqual(rowsBefore.reports);
+    expect(rowsAfter.steps.map((s) => s._id)).toEqual(rowsBefore.steps.map((s) => s._id));
+    expect(rowsAfter.steps[1]).toEqual(rowsBefore.steps[1]);
+  });
+
+  it("refuses to change the reported counts", async () => {
+    const t = setup();
+    const page = await addRecipe(t, "one", 6, 4);
+    await t.run(async (ctx) => {
+      await ctx.db.patch("steps", page.steps[0].id, { reported: [{ text: "Old", count: 4 }] });
+    });
+    await expect(
+      t.mutation(internal.recipes.editStepText, {
+        slug: "one",
+        group: "Main",
+        number: 1,
+        reported: [{ text: "New", count: 5 }],
+      }),
+    ).rejects.toThrow(/counts must not change/);
   });
 });
