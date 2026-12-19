@@ -3,7 +3,8 @@
 // comment text can reach a browser. It returns counts, our own summaries and
 // links to the original comments.
 import { v } from "convex/values";
-import { internalMutation, query } from "./_generated/server";
+import { internalMutation, query, type QueryCtx } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
 
 // Red step rule (BUILD_PLAN.md, Step 3): at least 5 AI-reviewed mentions and
 // at least 25% of the AI-reviewed mentions that name a step. At most two; if
@@ -13,6 +14,47 @@ const RED_MIN_SHARE = 0.25;
 const RED_MAX_STEPS = 2;
 const MAX_STEPS = 50;
 const MAX_MENTIONS = 1000;
+const MAX_RECIPES = 20;
+// Fewer AI-reviewed mentions that name a step than this: the page says
+// "Small sample" beside the banner count.
+const SMALL_SAMPLE_BELOW = 10;
+
+// Steps, mention links and red steps for one recipe, worked out from the
+// public tables only.
+async function loadSteps(ctx: QueryCtx, recipe: Doc<"recipes">) {
+  const steps = await ctx.db
+    .query("steps")
+    .withIndex("by_recipe", (q) => q.eq("recipeId", recipe._id))
+    .take(MAX_STEPS);
+  const mentions = await ctx.db
+    .query("mentions")
+    .withIndex("by_recipe", (q) => q.eq("recipeId", recipe._id))
+    .take(MAX_MENTIONS);
+
+  const linksByStep = new Map<string, string[]>();
+  for (const m of mentions) {
+    const list = linksByStep.get(m.stepId) ?? [];
+    list.push(m.sourceUrl);
+    linksByStep.set(m.stepId, list);
+  }
+  const total = mentions.length;
+
+  const red = new Set(
+    steps
+      .map((s) => ({ id: s._id, n: linksByStep.get(s._id)?.length ?? 0 }))
+      .filter(({ n }) => n >= RED_MIN_MENTIONS && total > 0 && n / total >= RED_MIN_SHARE)
+      .sort((a, b) => b.n - a.n)
+      .slice(0, RED_MAX_STEPS)
+      .map(({ id }) => id),
+  );
+
+  const groupOrder = new Map<string, number>();
+  for (const s of steps) if (!groupOrder.has(s.group)) groupOrder.set(s.group, s._creationTime);
+  const sorted = steps.sort(
+    (a, b) => groupOrder.get(a.group)! - groupOrder.get(b.group)! || a.number - b.number,
+  );
+  return { steps: sorted, linksByStep, red, total };
+}
 
 const reportedValidator = v.array(v.object({ text: v.string(), count: v.number() }));
 
@@ -29,6 +71,7 @@ export const page = query({
       ratingReadOn: v.union(v.string(), v.null()),
       commentsRead: v.union(v.number(), v.null()),
       mentionsNamingStep: v.number(),
+      smallSample: v.boolean(),
       steps: v.array(
         v.object({
           id: v.id("steps"), // needed by the tap buttons
@@ -52,35 +95,9 @@ export const page = query({
       .withIndex("by_slug", (q) => q.eq("slug", slug))
       .unique();
     if (!recipe) return null;
-
-    const steps = await ctx.db
-      .query("steps")
-      .withIndex("by_recipe", (q) => q.eq("recipeId", recipe._id))
-      .take(MAX_STEPS);
-    const mentions = await ctx.db
-      .query("mentions")
-      .withIndex("by_recipe", (q) => q.eq("recipeId", recipe._id))
-      .take(MAX_MENTIONS);
-
-    const linksByStep = new Map<string, string[]>();
-    for (const m of mentions) {
-      const list = linksByStep.get(m.stepId) ?? [];
-      list.push(m.sourceUrl);
-      linksByStep.set(m.stepId, list);
-    }
-    const total = mentions.length;
-
-    const red = new Set(
-      steps
-        .map((s) => ({ id: s._id, n: linksByStep.get(s._id)?.length ?? 0 }))
-        .filter(({ n }) => n >= RED_MIN_MENTIONS && total > 0 && n / total >= RED_MIN_SHARE)
-        .sort((a, b) => b.n - a.n)
-        .slice(0, RED_MAX_STEPS)
-        .map(({ id }) => id),
-    );
-
-    const groupOrder = new Map<string, number>();
-    for (const s of steps) if (!groupOrder.has(s.group)) groupOrder.set(s.group, s._creationTime);
+    const { steps, linksByStep, red, total } = await loadSteps(ctx, recipe);
+    // A recipe without seeded steps is not published.
+    if (steps.length === 0) return null;
 
     return {
       title: recipe.title,
@@ -91,12 +108,8 @@ export const page = query({
       ratingReadOn: recipe.ratingReadOn ?? null,
       commentsRead: recipe.commentsRead ?? null,
       mentionsNamingStep: total,
-      steps: steps
-        .sort(
-          (a, b) =>
-            groupOrder.get(a.group)! - groupOrder.get(b.group)! || a.number - b.number,
-        )
-        .map((s) => {
+      smallSample: total < SMALL_SAMPLE_BELOW,
+      steps: steps.map((s) => {
           const isRed = red.has(s._id);
           const links = linksByStep.get(s._id) ?? [];
           return {
@@ -115,6 +128,35 @@ export const page = query({
           };
         }),
     };
+  },
+});
+
+// Every published recipe (one with steps) with its red steps, for the
+// "Other recipes we read" list. Names and step names only.
+export const list = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      slug: v.string(),
+      title: v.string(),
+      redSteps: v.array(v.object({ group: v.string(), number: v.number(), name: v.string() })),
+    }),
+  ),
+  handler: async (ctx) => {
+    const recipes = await ctx.db.query("recipes").take(MAX_RECIPES);
+    const out = [];
+    for (const recipe of recipes) {
+      const { steps, red } = await loadSteps(ctx, recipe);
+      if (steps.length === 0) continue;
+      out.push({
+        slug: recipe.slug,
+        title: recipe.title,
+        redSteps: steps
+          .filter((s) => red.has(s._id))
+          .map((s) => ({ group: s.group, number: s.number, name: s.name })),
+      });
+    }
+    return out;
   },
 });
 

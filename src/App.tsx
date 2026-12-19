@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
@@ -6,7 +6,47 @@ import type { FunctionReturnType } from "convex/server";
 type Page = NonNullable<FunctionReturnType<typeof api.recipes.page>>;
 type Step = Page["steps"][number];
 
-const SLUG = "raspberry-macarons";
+// The plain home link opens this recipe.
+const HOME_SLUG = "raspberry-macarons";
+const SITE_TITLE = "Mind the Step: see where recipes go wrong";
+
+// Each recipe has its own link: /pavlova, /raspberry-macarons. "/" opens the
+// home recipe. Static hosting serves index.html for these paths, so they work
+// when opened directly and after a refresh.
+function slugFromPath(path: string) {
+  const slug = decodeURIComponent(path).replace(/^\/+|\/+$/g, "");
+  return slug === "" || slug === "index.html" ? HOME_SLUG : slug;
+}
+
+function useSlug() {
+  const [slug, setSlug] = useState(() => slugFromPath(window.location.pathname));
+  useEffect(() => {
+    const onPop = () => setSlug(slugFromPath(window.location.pathname));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const go = (to: string) => {
+    if (to !== window.location.pathname) window.history.pushState(null, "", to);
+    setSlug(slugFromPath(to));
+    window.scrollTo(0, 0);
+  };
+  return [slug, go] as const;
+}
+
+// A normal link that opens a recipe without reloading the page. Ctrl-click,
+// middle-click and "open in new tab" still work.
+function RecipeLink({ to, go, children }: { to: string; go: (to: string) => void; children: ReactNode }) {
+  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    go(to);
+  };
+  return (
+    <a href={to} onClick={onClick}>
+      {children}
+    </a>
+  );
+}
 
 const stepName = (s: Step) => `${s.group}, step ${s.number}: ${s.name}`;
 const stepKey = (s: Step) => `${s.group}-${s.number}`;
@@ -41,21 +81,40 @@ function WarnIcon() {
 }
 
 export default function App() {
-  const page = useQuery(api.recipes.page, { slug: SLUG });
+  const [slug, go] = useSlug();
+  // A new key for each recipe, so its step menu, open steps and messages
+  // start fresh.
+  return <RecipePage key={slug} slug={slug} go={go} />;
+}
+
+function RecipePage({ slug, go }: { slug: string; go: (to: string) => void }) {
+  const page = useQuery(api.recipes.page, { slug });
   const [open, setOpen] = useState<Set<string>>(new Set());
   const stepRefs = useRef(new Map<string, HTMLLIElement>());
+  const title = page ? page.title : null;
+  useEffect(() => {
+    document.title = title === null || slug === HOME_SLUG ? SITE_TITLE : `${title} | ${SITE_TITLE}`;
+  }, [title, slug]);
 
   if (page === undefined) {
     return (
-      <Shell>
+      <Shell go={go}>
         <p className="status">Loading the recipe…</p>
       </Shell>
     );
   }
   if (page === null) {
     return (
-      <Shell>
-        <p className="status">We haven't read this one yet.</p>
+      <Shell go={go}>
+        <div className="unknown">
+          <p className="status">We haven't read this one yet. Try one of these.</p>
+          <OtherRecipes slug={slug} go={go} />
+          <p>
+            <RecipeLink to="/" go={go}>
+              Go to the home page
+            </RecipeLink>
+          </p>
+        </div>
       </Shell>
     );
   }
@@ -83,7 +142,7 @@ export default function App() {
   };
 
   return (
-    <Shell>
+    <Shell go={go}>
       <header className="recipe-head">
         <h1>{page.title}</h1>
         <div className="facts">
@@ -107,6 +166,7 @@ export default function App() {
           {s.warning && <span className="banner-warning">{s.warning}</span>}
           <span className="banner-count">
             {s.mentions} of the {page.mentionsNamingStep} problems readers linked to a step happened here.
+            {page.smallSample && <> <span className="small-sample">Small sample</span></>}
           </span>
           <span className="banner-cta">
             See what went wrong <span aria-hidden="true">↓</span>
@@ -228,7 +288,9 @@ export default function App() {
         ))}
       </section>
 
-      <TapArea steps={page.steps} />
+      <TapArea slug={slug} steps={page.steps} />
+
+      <OtherRecipes slug={slug} go={go} heading />
 
       <footer className="credit">
         <p>
@@ -243,9 +305,10 @@ export default function App() {
           when you cook.
         </p>
         <p>
-          The counts come from public reader comments. Comments were sorted by AI, compared with a second AI
-          sort, then reviewed by a third. No person checked them. They show where people report trouble, not
-          how often the recipe fails.
+          The counts come from public reader comments. Comments were sorted by AI and compared with a second,
+          separate AI sort. A third AI settled disagreements, and a fourth reviewed every comment naming a step;
+          doubtful ones were left out. No person checked them. They show where people report trouble, not how
+          often the recipe fails.
         </p>
       </footer>
     </Shell>
@@ -274,8 +337,8 @@ function dateTimeOf(ms: number) {
   });
 }
 
-function TapArea({ steps }: { steps: Step[] }) {
-  const counts = useQuery(api.taps.counts, { slug: SLUG });
+function TapArea({ slug, steps }: { slug: string; steps: Step[] }) {
+  const counts = useQuery(api.taps.counts, { slug });
   const report = useMutation(api.taps.report);
   const testTap = useMutation(api.taps.testTap);
   const firstRed = steps.find((s) => s.red) ?? steps[0];
@@ -419,11 +482,43 @@ function TapArea({ steps }: { steps: Step[] }) {
   );
 }
 
-function Shell({ children }: { children: ReactNode }) {
+// The other published recipes, each with its red step.
+function OtherRecipes({ slug, go, heading = false }: { slug: string; go: (to: string) => void; heading?: boolean }) {
+  const list = useQuery(api.recipes.list);
+  const others = (list ?? []).filter((r) => r.slug !== slug);
+  if (others.length === 0) return null;
+  const items = (
+    <ul className="other-list">
+      {others.map((r) => (
+        <li key={r.slug}>
+          <RecipeLink to={`/${r.slug}`} go={go}>
+            {r.title}
+          </RecipeLink>
+          {r.redSteps.map((s) => (
+            <span key={`${s.group}-${s.number}`} className="other-red">
+              <WarnIcon /> {s.group}, step {s.number}: {s.name}
+            </span>
+          ))}
+        </li>
+      ))}
+    </ul>
+  );
+  if (!heading) return items;
+  return (
+    <section className="others" aria-labelledby="others-title">
+      <h2 id="others-title">Other recipes we read</h2>
+      {items}
+    </section>
+  );
+}
+
+function Shell({ go, children }: { go: (to: string) => void; children: ReactNode }) {
   return (
     <div className="page">
       <div className="brand">
-        <Logo /> Mind the Step
+        <RecipeLink to="/" go={go}>
+          <Logo /> Mind the Step
+        </RecipeLink>
       </div>
       <p className="tagline">See where recipes go wrong, before you start.</p>
       <main>{children}</main>
