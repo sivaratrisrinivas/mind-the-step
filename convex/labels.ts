@@ -7,6 +7,8 @@ import type { Id } from "./_generated/dataModel";
 
 const STEP_LABELS: Record<string, string[]> = {
   "raspberry-macarons": ["C1", "C2", "C3", "C4", "C5", "C6", "F1", "F2", "F3"],
+  "cream-puffs": ["P1", "P2", "P3", "P4", "P5", "P6", "F1", "F2"],
+  pavlova: ["S1", "S2", "S3", "S4", "S5", "S6"],
 };
 
 async function recipeBySlug(ctx: QueryCtx, slug: string) {

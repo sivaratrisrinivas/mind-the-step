@@ -21,6 +21,20 @@ const RECIPES = {
     sourceUrl: "https://natashaskitchen.com/raspberry-macarons-recipe-video-tutorial/",
     lastCommentPage: 14,
   },
+  // Approved 19 December 2026. The last page is not known until comment
+  // page 1 is read; 60 is only an upper guard. The 5-page cap still holds.
+  "cream-puffs": {
+    slug: "cream-puffs",
+    title: "Cream Puffs",
+    sourceUrl: "https://natashaskitchen.com/cream-puffs-recipe/",
+    lastCommentPage: 60,
+  },
+  pavlova: {
+    slug: "pavlova",
+    title: "Pavlova",
+    sourceUrl: "https://natashaskitchen.com/pavlova-recipe/",
+    lastCommentPage: 60,
+  },
 } as const;
 type RecipeKey = keyof typeof RECIPES;
 
@@ -33,6 +47,17 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const pageUrl = (recipe: RecipeKey, page: number) =>
   `${RECIPES[recipe].sourceUrl}comment-page-${page}/`;
+
+// The highest comment page this page links to, for picking pages spread
+// across old and new. Reads links only, never comment text.
+function highestPageLinked(html: string, recipe: RecipeKey) {
+  const base = RECIPES[recipe].sourceUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let max = 0;
+  for (const m of html.matchAll(new RegExp(`${base}comment-page-(\\d+)`, "g"))) {
+    max = Math.max(max, Number(m[1]));
+  }
+  return max || undefined;
+}
 
 type ParsedComment = {
   siteCommentId: number;
@@ -200,11 +225,14 @@ const pageResult = v.object({
   oldestDate: v.optional(v.string()),
   newestDate: v.optional(v.string()),
   sampleLink: v.optional(v.string()),
+  highestPageLinked: v.optional(v.number()),
 });
 
 export const importCommentPages = internalAction({
   args: {
-    recipe: v.union(v.literal("tiramisu"), v.literal("raspberry-macarons")),
+    recipe: v.union(
+      ...(Object.keys(RECIPES) as RecipeKey[]).map((k) => v.literal(k)),
+    ),
     pages: v.array(v.number()),
   },
   returns: v.object({
@@ -292,6 +320,7 @@ export const importCommentPages = internalAction({
         oldestDate: dates[0],
         newestDate: dates[dates.length - 1],
         sampleLink: parsed.comments[0]?.sourceUrl,
+        highestPageLinked: highestPageLinked(got.html, recipe),
       });
     }
     const creditsAfter: number | null = toFetch.length ? await remainingCredits(apiKey) : null;
