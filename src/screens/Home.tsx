@@ -1,6 +1,6 @@
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import { AI_LINE, lessSureLine, useTitle } from "../lib";
+import { AI_LINE, lessSureLine, stepLabel, useTitle } from "../lib";
 import { RecipeCard, Screen } from "../ui";
 import { Loading } from "./States";
 
@@ -33,10 +33,10 @@ export function Home() {
               <RecipeCard
                 slug={r.slug}
                 title={r.title}
-                stepNumber={step.number}
+                stepLabel={stepLabel(step.group, step.number, r.groupCount, step.stepsInGroup)}
                 stepName={step.name}
                 warning={step.warning}
-                lessSure={lessSureLine(r.mentionsNamingStep, r.smallSample)}
+                lessSure={lessSureLine(r.smallSample)}
               />
             </li>
           );

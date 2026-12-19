@@ -160,14 +160,14 @@ export function Credit({ sourceUrl, sourceName }: { sourceUrl: string; sourceNam
 export function RecipeCard({
   slug,
   title,
-  stepNumber,
+  stepLabel,
   stepName,
   warning,
   lessSure,
 }: {
   slug: string;
   title: string;
-  stepNumber: number;
+  stepLabel: string;
   stepName: string;
   warning: string | null;
   lessSure: string | null;
@@ -176,7 +176,7 @@ export function RecipeCard({
     <Link to={paths.recipe(slug)} className="card">
       <h2 className="card-title">{title}</h2>
       <div className="card-text">
-        <WatchLine number={stepNumber} name={stepName} />
+        <WatchLine label={stepLabel} name={stepName} />
         {warning && <p className="card-warning">{warning}</p>}
         {lessSure && <p className="choice-note">{lessSure}</p>}
       </div>
@@ -190,24 +190,26 @@ export function RecipeCard({
   );
 }
 
-export function WatchLine({ number, name }: { number: number; name: string }) {
+// label is "Cookies, step 6" or "Step 1 of 6".
+export function WatchLine({ label, name }: { label: string; name: string }) {
+  const lower = label.charAt(0).toLowerCase() + label.slice(1);
   return (
     <span className="watch">
-      <WarnIcon /> Watch step {number}: {name}
+      <WarnIcon /> Watch {label.startsWith("Step") ? lower : label}: {name}
     </span>
   );
 }
 
 // ---------- Warning block and dot count ----------
 
-export function WarningBlock({ number, name, warning }: { number: number; name: string; warning: string | null }) {
+export function WarningBlock({ label, name, warning }: { label: string; name: string; warning: string | null }) {
   return (
     <section className="warning-block" aria-label="Step to watch">
       <p className="warning-kicker">
         <WarnIcon /> Watch out
       </p>
       <p className="warning-step">
-        Step {number}: {name}
+        {label}: {name}
       </p>
       {warning && <p className="warning-line">{warning}</p>}
     </section>
@@ -223,7 +225,7 @@ export function DotCount({ total, here }: { total: number; here: number }) {
         ))}
       </div>
       <p className="count-line" style={{ marginTop: "var(--space-3)" }}>
-        Readers named the step in {total} problems. <strong>{here} of them happened here.</strong>
+        Of {total} problems we could place, <strong>{here} were here.</strong>
       </p>
     </div>
   );
@@ -299,7 +301,7 @@ export function MacaronArt() {
       <path d="M28 78c0-36 32-60 72-60s72 24 72 60c0 6-4 8-10 8H38c-6 0-10-2-10-8z" fill="#e0607f" />
       <path d="M34 80c10 4 36 6 66 6s56-2 66-6" fill="none" stroke="#c74a6b" strokeWidth="4" />
       <ellipse cx="74" cy="42" rx="22" ry="9" fill="#f08aa2" transform="rotate(-14 74 42)" />
-      {/* raspberry dust */}
+      {/* crushed raspberry on top */}
       <g fill="#7d1f3a">
         <circle cx="118" cy="34" r="2.4" />
         <circle cx="132" cy="44" r="2" />

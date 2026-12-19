@@ -1,6 +1,6 @@
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import { AI_LINE, lessSureLine, paths, sourceNameOf, useTitle, type Page } from "../lib";
+import { AI_LINE, lessSureLine, pageStepLabel, paths, sourceNameOf, useTitle, type Page } from "../lib";
 import { Credit, MainLink, Screen } from "../ui";
 import { WithPage } from "./Recipe";
 
@@ -29,7 +29,7 @@ function HowScreen({ slug, page }: { slug: string; page: Page }) {
   const source = sourceNameOf(page);
   const watch = page.steps.find((s) => s.red);
   const groups = [...new Set(page.steps.map((s) => s.group))];
-  const lessSure = lessSureLine(page.mentionsNamingStep, page.smallSample);
+  const lessSure = lessSureLine(page.smallSample);
 
   return (
     <Screen
@@ -43,7 +43,8 @@ function HowScreen({ slug, page }: { slug: string; page: Page }) {
         <section className="section" aria-labelledby="h-steps">
           <h2 id="h-steps">Problems by step</h2>
           <p>
-            Readers named the step in {page.mentionsNamingStep} problems. This is how many happened at each step.
+            We could place {page.mentionsNamingStep} problems: the comment named the step where it went wrong.
+            Comments that did not name a step are not counted here. This is how many happened at each step.
           </p>
           {groups.map((g) => (
             <div key={g}>
@@ -68,7 +69,7 @@ function HowScreen({ slug, page }: { slug: string; page: Page }) {
 
         {watch && watch.reported.length > 0 && (
           <section className="section" aria-labelledby="h-reported">
-            <h2 id="h-reported">What cooks reported at step {watch.number}</h2>
+            <h2 id="h-reported">What cooks reported at {pageStepLabel(page, watch).replace(/^Step/, "step")}</h2>
             <p className="ai-note">In our own words, with how many comments said it.</p>
             <ul className="plain-list">
               {watch.reported.map((r) => (

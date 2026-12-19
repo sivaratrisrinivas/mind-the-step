@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { browserId, paths, sourceNameOf, useTakingLong, useTitle, type Page, type Step } from "../lib";
+import { browserId, pageStepLabel, paths, sourceNameOf, useTakingLong, useTitle, type Page, type Step } from "../lib";
 import { Credit, Drawing, MainLink, Message, QuietLink, Screen, StepChoice } from "../ui";
 import { WithPage } from "./Recipe";
 
@@ -167,7 +167,8 @@ function Choose({
 
 function Done({ slug, page, mode, step, outcome }: { slug: string; page: Page; mode: Mode; step: Step; outcome: Outcome }) {
   const counts = useQuery(api.taps.counts, { slug });
-  const stepLabel = `step ${step.number}: ${step.name}`;
+  const label = pageStepLabel(page, step);
+  const stepLabel = `${label.startsWith("Step") ? "step" + label.slice(4) : label}: ${step.name}`;
   const title =
     outcome === "rateLimited"
       ? "Too many taps"
@@ -218,7 +219,7 @@ function Done({ slug, page, mode, step, outcome }: { slug: string; page: Page; m
           <span>
             {total === null
               ? "Loading live reports…"
-              : `${total === 1 ? "report" : "reports"} from cooks so far. ${atStep} at step ${step.number}.`}
+              : `${total === 1 ? "report" : "reports"} from cooks so far. ${atStep} at this step.`}
           </span>
         </div>
         <p className="ai-note">

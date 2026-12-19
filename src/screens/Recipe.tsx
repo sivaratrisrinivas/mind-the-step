@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import { AI_LINE, lessSureLine, paths, sourceNameOf, useTitle, type Page } from "../lib";
+import { AI_LINE, lessSureLine, pageStepLabel, paths, sourceNameOf, useTitle, type Page } from "../lib";
 import { Credit, DotCount, Drawing, MainOutLink, QuietLink, Screen, WarningBlock } from "../ui";
 import { Loading, NotFound } from "./States";
 
@@ -27,7 +27,7 @@ function RecipeScreen({ slug, page }: { slug: string; page: Page }) {
   useTitle(page.title);
   const step = page.steps.find((s) => s.red);
   const source = sourceNameOf(page);
-  const lessSure = lessSureLine(page.mentionsNamingStep, page.smallSample);
+  const lessSure = lessSureLine(page.smallSample);
   return (
     <Screen
       back={{ to: paths.home, label: "All recipes" }}
@@ -47,7 +47,7 @@ function RecipeScreen({ slug, page }: { slug: string; page: Page }) {
       <div className="content">
         {step ? (
           <>
-            <WarningBlock number={step.number} name={step.name} warning={step.warning} />
+            <WarningBlock label={pageStepLabel(page, step)} name={step.name} warning={step.warning} />
             <DotCount total={page.mentionsNamingStep} here={step.mentions} />
             {lessSure && <p className="less-sure">{lessSure}</p>}
           </>

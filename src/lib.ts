@@ -101,8 +101,20 @@ export function useTakingLong(waiting: boolean, ms = 8000) {
 }
 
 // The plain warning shown when few comments named a step (pavlova).
-export function lessSureLine(mentionsNamingStep: number, smallSample: boolean) {
-  return smallSample ? `Only ${mentionsNamingStep} comments named a step, so we are less sure.` : null;
+export function lessSureLine(smallSample: boolean) {
+  return smallSample ? "That is a small number, so we are less sure." : null;
+}
+
+// A step number with context: "Cookies, step 6" when the recipe has more than
+// one group of steps, "Step 1 of 6" when it has one.
+export function stepLabel(group: string, number: number, groupCount: number, stepsInGroup: number) {
+  return groupCount > 1 ? `${group}, step ${number}` : `Step ${number} of ${stepsInGroup}`;
+}
+
+export function pageStepLabel(page: Page, step: Step) {
+  const groups = new Set(page.steps.map((s) => s.group)).size;
+  const inGroup = page.steps.filter((s) => s.group === step.group).length;
+  return stepLabel(step.group, step.number, groups, inGroup);
 }
 
 

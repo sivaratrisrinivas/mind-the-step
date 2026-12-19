@@ -13,11 +13,11 @@
 - **Auth:** none
 - **AI models:** none in the app. Comments were sorted once, offline, by AI sub-agents in Claude Code.
 - **Started:** 2026-12-18T15:33:37Z
-- **Last updated:** 2026-12-19T07:55:00Z
+- **Last updated:** 2026-12-19T16:30:00Z
 
 ## Partner evidence
 
-- **Convex:** schema with public, private and live-tap tables (`convex/schema.ts`); public queries `recipes:page` and `recipes:list` (`convex/recipes.ts`); public mutations `taps:report`, `taps:testTap` and query `taps:counts` (`convex/taps.ts`); rate limiter and static hosting components (`convex/convex.config.ts`); tests (`convex/taps.test.ts`, `convex/recipes.test.ts`).
+- **Convex:** schema with public, private and live-tap tables (`convex/schema.ts`); public queries `recipes:page` and `recipes:list` and internal mutations `recipes:seedPage` and `recipes:editStepText` (`convex/recipes.ts`); public mutations `taps:report`, `taps:testTap` and query `taps:counts` (`convex/taps.ts`); rate limiter and static hosting components (`convex/convex.config.ts`); tests (`convex/taps.test.ts`, `convex/recipes.test.ts`).
 - **Firecrawl:** internal action `commentImport:importCommentPages` calls the Firecrawl scrape API to read recipe comment pages (`convex/commentImport.ts`). The key is a Convex environment variable.
 
 ## Log
@@ -60,3 +60,9 @@ Fixed a CSS mistake from f1e7d45 that made the banner button always white and hi
 
 ### 2026-12-19 - production deploy
 Deployed 0d69630 to Convex production, added pavlova's public page data and uploaded the site. Production holds 2 recipes, 15 step summaries and 26 mention links; no comments or AI labels. Checked both recipes at 360, 390 and 1366 wide: counts, banner, all 14 red-step comment links, switching recipes, refresh, back and an unknown link, with no console errors. One "Just trying it" tap on pavlova showed live on a second screen and left macarons unchanged; it was then removed, since pavlova had 0 real reports.
+
+### 2026-12-19 - 4470c89, c01c4d1, 088fb47 (branch "redesign")
+Redesigned the app as four screens, each on its own link: Home (`/`, two recipe cards that already show the step to watch and what goes wrong), Recipe (`/<recipe>`, the step to watch, the count in plain words and one main button that opens the recipe at Natasha's Kitchen), Report (`/<recipe>/report`, "Did you cook this recipe?", then "Which step went wrong?", then a thank-you with the live count; test taps say they are not counted) and How we know (`/<recipe>/how-we-know`). `recipes:list` now also returns each card's warning line and counts. Schibsted Grotesk is served from the app. Style inspired by realfood.gov (colours, type, spacing only); not connected to it or the US government. Focus moves to each new screen's heading.
+
+### 2026-12-19 - wording fixes (this commit)
+Plainer words: "Of 18 problems we could place, 8 were here." (pavlova 8 and 6), with How we know explaining that "could place" means the comment named a step; pavlova's warning "That is a small number, so we are less sure."; "The crushed raspberry on top burns, or the shells come out hollow." in place of "raspberry dust"; step numbers with context ("Cookies, step 6: Bake and fill", "Step 1 of 6: Whip the meringue"). Both Home cards fit on a 360 x 740 phone. New internal mutation `recipes:editStepText` changes a step's wording in place, so step IDs and saved reports stay the same; a test checks this. 19 tests pass. New screenshots in `docs/`.
