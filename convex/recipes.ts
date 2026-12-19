@@ -15,8 +15,8 @@ const RED_MAX_STEPS = 2;
 const MAX_STEPS = 50;
 const MAX_MENTIONS = 1000;
 const MAX_RECIPES = 20;
-// Fewer AI-reviewed mentions that name a step than this: the page says
-// "Small sample" beside the banner count.
+// Fewer AI-reviewed mentions that name a step than this: the page shows the
+// plain "so we are less sure" warning.
 const SMALL_SAMPLE_BELOW = 10;
 
 // Steps, mention links and red steps for one recipe, worked out from the
@@ -131,29 +131,49 @@ export const page = query({
   },
 });
 
-// Every published recipe (one with steps) with its red steps, for the
-// "Other recipes we read" list. Names and step names only.
+// Every published recipe (one with steps) with its red steps, for the home
+// page cards: names, our own warning line and counts only. The fields beyond
+// slug, title and the step names were added for the redesign; older pages
+// ignore them.
 export const list = query({
   args: {},
   returns: v.array(
     v.object({
       slug: v.string(),
       title: v.string(),
-      redSteps: v.array(v.object({ group: v.string(), number: v.number(), name: v.string() })),
+      mentionsNamingStep: v.number(),
+      smallSample: v.boolean(),
+      redSteps: v.array(
+        v.object({
+          group: v.string(),
+          number: v.number(),
+          name: v.string(),
+          warning: v.union(v.string(), v.null()),
+          mentions: v.number(),
+        }),
+      ),
     }),
   ),
   handler: async (ctx) => {
     const recipes = await ctx.db.query("recipes").take(MAX_RECIPES);
     const out = [];
     for (const recipe of recipes) {
-      const { steps, red } = await loadSteps(ctx, recipe);
+      const { steps, red, linksByStep, total } = await loadSteps(ctx, recipe);
       if (steps.length === 0) continue;
       out.push({
         slug: recipe.slug,
         title: recipe.title,
+        mentionsNamingStep: total,
+        smallSample: total < SMALL_SAMPLE_BELOW,
         redSteps: steps
           .filter((s) => red.has(s._id))
-          .map((s) => ({ group: s.group, number: s.number, name: s.name })),
+          .map((s) => ({
+            group: s.group,
+            number: s.number,
+            name: s.name,
+            warning: s.warning ?? null,
+            mentions: linksByStep.get(s._id)?.length ?? 0,
+          })),
       });
     }
     return out;

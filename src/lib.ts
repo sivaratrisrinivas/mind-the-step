@@ -1,0 +1,94 @@
+import { useEffect, useState } from "react";
+
+// Every screen has its own link, so it works after a refresh: static hosting
+// serves index.html for any path without a file extension.
+//   /                       Home
+//   /<recipe>               Recipe
+//   /<recipe>/report        Report
+//   /<recipe>/how-we-know   How we know
+export type Route =
+  | { screen: "home" }
+  | { screen: "recipe"; slug: string }
+  | { screen: "report"; slug: string }
+  | { screen: "how"; slug: string }
+  | { screen: "notFound" };
+
+export function parsePath(path: string): Route {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    return { screen: "notFound" };
+  }
+  const parts = decoded.split("/").filter(Boolean);
+  if (parts.length === 0 || (parts.length === 1 && parts[0] === "index.html")) return { screen: "home" };
+  const [slug, sub] = parts;
+  if (!/^[a-z0-9-]{1,80}$/.test(slug) || parts.length > 2) return { screen: "notFound" };
+  if (sub === undefined) return { screen: "recipe", slug };
+  if (sub === "report") return { screen: "report", slug };
+  if (sub === "how-we-know") return { screen: "how", slug };
+  return { screen: "notFound" };
+}
+
+export const paths = {
+  home: "/",
+  recipe: (slug: string) => `/${slug}`,
+  report: (slug: string) => `/${slug}/report`,
+  how: (slug: string) => `/${slug}/how-we-know`,
+};
+
+let navigate: (to: string) => void = (to) => {
+  window.location.assign(to);
+};
+
+export function useRoute() {
+  const [path, setPath] = useState(() => window.location.pathname);
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    navigate = (to: string) => {
+      if (to !== window.location.pathname) window.history.pushState(null, "", to);
+      setPath(to);
+      window.scrollTo(0, 0);
+      // Move focus to the new screen's heading, for keyboard and screen reader users.
+      requestAnimationFrame(() => document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true }));
+    };
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  return path;
+}
+
+export function go(to: string) {
+  navigate(to);
+}
+
+
+export const AI_LINE = "Sorted by AI, not checked by a person. It can make mistakes.";
+export const SITE_TITLE = "Mind the Step: see where recipes go wrong";
+
+export function useTitle(title: string | null) {
+  useEffect(() => {
+    document.title = title ? `${title} | Mind the Step` : SITE_TITLE;
+  }, [title]);
+}
+
+// True once `waiting` has stayed true for `ms`, to explain a slow or lost
+// connection. Convex keeps retrying on its own.
+export function useTakingLong(waiting: boolean, ms = 8000) {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const id = setTimeout(() => setLong(true), ms);
+    return () => {
+      clearTimeout(id);
+      setLong(false);
+    };
+  }, [waiting, ms]);
+  return waiting && long;
+}
+
+// The plain warning shown when few comments named a step (pavlova).
+export function lessSureLine(mentionsNamingStep: number, smallSample: boolean) {
+  return smallSample ? `Only ${mentionsNamingStep} comments named a step, so we are less sure.` : null;
+}
+

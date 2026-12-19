@@ -33,7 +33,13 @@ async function addRecipe(
     ratingCount: 1,
     ratingReadOn: "2026-12-19",
     commentsRead: 100,
-    steps: [1, 2].map((n) => ({ group: "Main", number: n, name: `Step ${n}`, summary: "Test." })),
+    steps: [1, 2].map((n) => ({
+      group: "Main",
+      number: n,
+      name: `Step ${n}`,
+      summary: "Test.",
+      warning: `Warning ${n}.`,
+    })),
     mentions: [
       ...Array.from({ length: red }, (_, i) => mention(1, i + 1)),
       ...Array.from({ length: other }, (_, i) => mention(2, 1000 + i)),
@@ -74,10 +80,33 @@ describe("recipe list", () => {
     });
     const list = await t.query(api.recipes.list, {});
     expect(list).toEqual([
-      { slug: "one", title: "Recipe one", redSteps: [{ group: "Main", number: 1, name: "Step 1" }] },
+      {
+        slug: "one",
+        title: "Recipe one",
+        mentionsNamingStep: 8,
+        smallSample: true,
+        // Only the red step, with its warning and count. Step 2's warning stays hidden.
+        redSteps: [{ group: "Main", number: 1, name: "Step 1", warning: "Warning 1.", mentions: 6 }],
+      },
     ]);
     expect(await t.query(api.recipes.page, { slug: "unpublished" })).toBeNull();
     expect(await t.query(api.recipes.page, { slug: "never-read" })).toBeNull();
+  });
+});
+
+describe("recipe list and live taps", () => {
+  it("reports and test taps never change the list's counts or red step", async () => {
+    const t = setup();
+    const page = await addRecipe(t, "one", 6, 4);
+    const before = await t.query(api.recipes.list, {});
+    for (let i = 0; i < 3; i++) {
+      const browserId = `browser-${String(i).repeat(16)}`;
+      await t.mutation(api.taps.report, { stepId: page.steps[1].id, browserId });
+      await t.mutation(api.taps.testTap, { stepId: page.steps[1].id, browserId });
+    }
+    expect(await t.query(api.recipes.list, {})).toEqual(before);
+    expect(before[0].redSteps.map((s) => s.number)).toEqual([1]);
+    expect(before[0].smallSample).toBe(false);
   });
 });
 
